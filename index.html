@@ -1,0 +1,2942 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Royal 2D Chess - GameZone ID</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 65% 45%, #1e293b 0%, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .title-font {
+            font-family: 'Cinzel', serif;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 12px 36px -6px rgba(0, 0, 0, 0.55);
+        }
+        .btn-3d {
+            transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4), 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+        .btn-3d:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4), 0 12px 20px rgba(0, 0, 0, 0.4);
+        }
+        .btn-3d:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.25);
+        }
+        #chessCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        #chessCanvas:active {
+            cursor: grabbing;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.4);
+            border-radius: 999px;
+        }
+        @keyframes coinSpin3D {
+            0% { transform: rotateY(0deg) scale(1); }
+            50% { transform: rotateY(900deg) scale(1.22); }
+            100% { transform: rotateY(1800deg) scale(1); }
+        }
+        .animate-coin-toss {
+            animation: coinSpin3D 1.15s cubic-bezier(0.25, 1, 0.35, 1);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(245, 158, 11, 0.35); }
+            50% { box-shadow: 0 0 26px rgba(245, 158, 11, 0.75); }
+        }
+        .glow-gold {
+            animation: pulseGlow 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col lg:flex-row relative overflow-hidden">
+
+    <!-- Toast Notifikasi Ringan -->
+    <div id="gameToast" class="fixed top-4 right-4 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div id="gameToastContent" class="px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold shadow-2xl flex items-center gap-2"></div>
+    </div>
+
+    <!-- PANEL SISI KIRI: Judul, Skor, Prestasi, Status & Kontrol -->
+    <aside class="w-full lg:w-[370px] xl:w-[410px] shrink-0 z-10 p-2 sm:p-4 lg:p-5 flex flex-col justify-between gap-1.5 sm:gap-2.5 glass-panel border-b lg:border-b-0 lg:border-r border-slate-700/60 overflow-y-auto custom-scroll max-h-[34vh] sm:max-h-[40vh] lg:max-h-screen">
+        <div class="flex flex-col gap-1.5 sm:gap-2.5">
+            <!-- Header Judul & Koin -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h1 class="title-font text-sm sm:text-xl xl:text-2xl font-bold tracking-wider bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent truncate">
+                        ROYAL 2D CHESS
+                    </h1>
+                    <p id="portalSyncBadge" class="hidden sm:block text-[11px] text-slate-400 truncate">Edisi Klasik &amp; Sinkron Portal</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <!-- Ringkasan Skor & Prestasi Mini khusus HP -->
+                    <div class="flex lg:hidden items-center gap-1.5 bg-slate-900/90 border border-indigo-500/35 px-2 py-1 rounded-lg text-[11px] font-bold text-indigo-200">
+                        <span>⚡</span><span id="mobileScoreMini">0</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-slate-950/85 border border-amber-500/40 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl shadow-inner">
+                        <span class="text-xs sm:text-sm">🪙</span>
+                        <span id="coinBalanceText" class="text-xs sm:text-sm font-extrabold text-amber-300">150</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Skor Taktis & Ringkasan Prestasi Portal (Tampil penuh di tablet/desktop) -->
+            <div class="hidden sm:grid grid-cols-2 gap-2">
+                <div class="bg-slate-900/90 border border-indigo-500/30 rounded-xl p-2.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Skor Taktis</div>
+                        <div id="matchScoreText" class="text-base sm:text-lg font-extrabold text-white leading-tight">0</div>
+                    </div>
+                    <span class="text-xl">⚡</span>
+                </div>
+                <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-2.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Prestasi Portal</div>
+                        <div id="achievementCountText" class="text-base sm:text-lg font-extrabold text-amber-200 leading-tight">0 / 7</div>
+                    </div>
+                    <span class="text-xl">🏆</span>
+                </div>
+            </div>
+
+            <!-- Daftar Lencana Prestasi Ringkas -->
+            <div class="hidden md:block bg-slate-900/75 border border-slate-700/70 rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Lencana Prestasi</span>
+                    <span id="lastAchievementLabel" class="text-[10px] font-semibold text-emerald-400 truncate max-w-[175px]">Siap Bertanding</span>
+                </div>
+                <div id="achievementBadgesRow" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Panel Status Giliran & Warna Pemain -->
+            <div class="bg-slate-900/85 border border-slate-700/80 rounded-xl sm:rounded-2xl px-2.5 py-1.5 sm:p-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div id="turnIndicator" class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-amber-100 border-2 border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.7)] shrink-0"></div>
+                    <div class="truncate">
+                        <span id="statusText" class="text-xs sm:text-sm font-bold text-slate-100 block leading-tight truncate">Giliran Putih</span>
+                        <span id="playerSideBadge" class="text-[10px] font-semibold text-amber-300 block truncate">Anda: Putih ♔</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="checkBadge" class="hidden px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-rose-600 text-white rounded-md animate-pulse">SKAK!</span>
+                    <button onclick="openCoinTossModal(gameMode === 'online')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-[10px] font-bold text-amber-300 transition" title="Undi Ulang Warna">
+                        🪙 Undi
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel Online Multiplayer (Tampil Saat Mode = Online) -->
+            <div id="onlineMultiplayerPanel" class="hidden bg-indigo-950/65 border border-indigo-500/40 rounded-2xl p-2 sm:p-3 flex flex-col gap-1.5 sm:gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-extrabold text-indigo-300 uppercase tracking-wider">🌐 Online Multiplayer</span>
+                    <span id="onlineStatusBadge" class="text-[10px] font-bold text-slate-400">Belum Terhubung</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="createOnlineRoom()" class="py-1.5 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow">
+                        ➕ Buat Ruang
+                    </button>
+                    <button onclick="toggleJoinRoomBox()" class="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold transition">
+                        🔗 Gabung Ruang
+                    </button>
+                </div>
+                <div id="createdRoomBox" class="hidden bg-slate-950/90 border border-indigo-400/40 rounded-xl p-2 flex items-center justify-between gap-2">
+                    <div class="text-[11px] text-slate-300">
+                        Kode: <span id="myRoomCodeText" class="font-mono font-extrabold text-amber-300 text-xs tracking-widest">------</span>
+                    </div>
+                    <button onclick="copyRoomCode()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold transition">
+                        Salin
+                    </button>
+                </div>
+                <div id="joinRoomBox" class="hidden flex items-center gap-1.5">
+                    <input id="joinRoomInput" type="text" maxlength="10" placeholder="KODE RUANG" class="flex-1 bg-slate-950/90 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs font-mono uppercase text-amber-200 focus:outline-none focus:border-amber-400">
+                    <button onclick="joinOnlineRoom()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                        Masuk
+                    </button>
+                </div>
+                <p id="onlineRoleInfo" class="hidden text-[10px] text-indigo-200/90"></p>
+            </div>
+
+            <!-- Panel Bidak Tertangkap -->
+            <div class="grid grid-cols-2 gap-1.5 sm:gap-2 text-xs">
+                <div class="bg-slate-900/75 border border-slate-800 rounded-xl px-2 py-1 sm:p-2 flex items-center sm:flex-col sm:items-start gap-1 min-h-[28px] sm:min-h-[46px]">
+                    <span class="text-slate-400 font-medium text-[10px] shrink-0">Putih:</span>
+                    <div id="capturedByWhite" class="flex flex-wrap gap-0.5 text-xs sm:text-sm leading-none"></div>
+                </div>
+                <div class="bg-slate-900/75 border border-slate-800 rounded-xl px-2 py-1 sm:p-2 flex items-center sm:flex-col sm:items-start gap-1 min-h-[28px] sm:min-h-[46px]">
+                    <span class="text-slate-400 font-medium text-[10px] shrink-0">Hitam:</span>
+                    <div id="capturedByBlack" class="flex flex-wrap gap-0.5 text-xs sm:text-sm leading-none"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Baris Kontrol Tombol Fleksibel (4 Kolom di HP, 2 Kolom di Desktop) -->
+        <div class="grid grid-cols-4 lg:grid-cols-2 gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
+            <button onclick="resetGame(false)" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1">
+                <span>🔄</span><span>Baru</span>
+            </button>
+            <button onclick="openShopModal()" class="btn-3d glow-gold bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-extrabold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1">
+                <span>🛒</span><span>Toko</span>
+            </button>
+            <button id="modeBtn" onclick="toggleGameMode()" class="btn-3d bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1 truncate">
+                <span>🤖</span><span>Vs AI</span>
+            </button>
+            <button id="difficultyBtn" onclick="cycleAIDifficulty()" class="btn-3d bg-amber-600 hover:bg-amber-500 text-white font-semibold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1 truncate">
+                <span>🎯</span><span>Menengah</span>
+            </button>
+            <button onclick="rotateView()" class="btn-3d bg-slate-700 hover:bg-slate-600 text-slate-100 font-semibold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1">
+                <span>🧭</span><span>Putar</span>
+            </button>
+            <button id="undoBtn" onclick="undoMove()" class="btn-3d bg-slate-700 hover:bg-slate-600 text-slate-100 font-semibold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1">
+                <span>↩️</span><span>Undo (2)</span>
+            </button>
+            <button id="soundBtn" onclick="toggleSound()" class="col-span-2 btn-3d bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1 border border-slate-700">
+                <span>🔊</span><span>Suara: Aktif</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- KANVAS PAPAN CATUR 2D DI SISI KANAN -->
+    <main id="canvasContainer" class="flex-1 min-h-0 relative h-full w-full overflow-hidden">
+        <canvas id="chessCanvas"></canvas>
+    </main>
+
+    <!-- MODAL UNDIAN KOIN PENENTUAN WARNA -->
+    <div id="coinTossModal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full border border-amber-500/40 text-center shadow-2xl">
+            <h2 class="title-font text-2xl sm:text-3xl font-bold text-amber-300 mb-1">Undian Warna Bidak</h2>
+            <p id="coinTossSubtitle" class="text-xs sm:text-sm text-slate-300 mb-5">Lempar koin untuk mengundi siapa yang memegang Putih (jalan pertama) atau Hitam!</p>
+
+            <div class="flex justify-center my-4">
+                <div id="coinVisual" class="w-28 h-28 rounded-full bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-600 border-4 border-amber-100 shadow-[0_0_35px_rgba(251,191,36,0.6)] flex flex-col items-center justify-center text-slate-950">
+                    <span id="coinVisualIcon" class="text-4xl leading-none">♔</span>
+                    <span id="coinVisualLabel" class="text-[11px] font-extrabold uppercase tracking-wider mt-1">PUTIH / HITAM</span>
+                </div>
+            </div>
+
+            <div id="coinTossResultBox" class="min-h-[48px] flex items-center justify-center mb-4">
+                <p id="coinTossResultText" class="text-sm font-bold text-slate-200">Tekan tombol di bawah untuk melempar koin undian.</p>
+            </div>
+
+            <div id="coinTossControls" class="flex flex-col gap-2.5">
+                <button id="flipCoinBtn" onclick="executeCoinToss()" class="btn-3d w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-extrabold py-3 px-4 rounded-xl text-sm">
+                    🪙 Lempar Koin Undian
+                </button>
+                <div id="manualColorRow" class="grid grid-cols-2 gap-2">
+                    <button onclick="chooseColorDirectly('w')" class="btn-3d bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold py-2 px-3 rounded-xl text-xs">
+                        ♔ Pilih Putih
+                    </button>
+                    <button onclick="chooseColorDirectly('b')" class="btn-3d bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold py-2 px-3 rounded-xl text-xs">
+                        ♚ Pilih Hitam
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TOKO ITEM (Diperbesar & Tersinkronisasi dengan Portal) -->
+    <div id="shopModal" class="hidden fixed inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-5xl w-full h-[90vh] flex flex-col border border-amber-500/35 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-700/80">
+                <div>
+                    <h2 class="title-font text-2xl sm:text-3xl font-bold text-amber-300 flex items-center gap-2.5">
+                        <span>🛒</span> Toko Item &amp; Koleksi Catur
+                    </h2>
+                    <p id="shopSubtitleText" class="text-xs sm:text-sm text-slate-300 mt-0.5">Kumpulkan koin dari memakan bidak &amp; menang untuk membuka skin papan, bidak, dan efek jejak!</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-950 border border-amber-500/40 px-4 py-2 rounded-2xl flex items-center gap-2 shadow-inner">
+                        <span class="text-base">🪙</span>
+                        <span id="shopCoinText" class="text-base font-extrabold text-amber-300">150</span>
+                    </div>
+                    <button onclick="closeShopModal()" class="w-10 h-10 rounded-2xl bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-bold text-lg flex items-center justify-center transition">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab Kategori Toko -->
+            <div class="flex flex-wrap gap-2.5 my-4">
+                <button id="tabBoards" onclick="switchShopTab('boards')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 transition shadow">
+                    🏁 Tema Papan (8)
+                </button>
+                <button id="tabPieces" onclick="switchShopTab('pieces')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                    ♟️ Gaya Bidak (7)
+                </button>
+                <button id="tabEffects" onclick="switchShopTab('effects')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                    ✨ Efek Jejak &amp; Power-Up (8)
+                </button>
+            </div>
+
+            <!-- Konten Grid Item Toko -->
+            <div id="shopItemsGrid" class="flex-1 overflow-y-auto custom-scroll pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start"></div>
+        </div>
+    </div>
+
+    <!-- MODAL PROMOSI PION -->
+    <div id="promotionModal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-6 max-w-sm w-full text-center border border-amber-400/30">
+            <h2 class="title-font text-xl font-bold text-amber-300 mb-1">Promosi Pion!</h2>
+            <p class="text-xs text-slate-300 mb-5">Pilih bidak baru untuk menggantikan pion Anda:</p>
+            <div class="grid grid-cols-4 gap-3" id="promotionChoices"></div>
+        </div>
+    </div>
+
+    <!-- MODAL GAME OVER -->
+    <div id="gameOverModal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-7 max-w-sm w-full text-center border border-amber-400/40">
+            <div id="gameOverIcon" class="text-5xl mb-3">🏆</div>
+            <h2 id="gameOverTitle" class="title-font text-2xl font-bold text-amber-300 mb-1">Skakmat!</h2>
+            <p id="gameOverSubtitle" class="text-sm text-slate-300 mb-2">Putih memenangkan pertandingan.</p>
+            <div id="gameOverReward" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold mb-6">+100 Koin Hadiah!</div>
+            <div class="flex gap-3">
+                <button onclick="closeGameOverModal()" class="flex-1 btn-3d bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2.5 px-4 rounded-xl text-sm">Lihat Papan</button>
+                <button onclick="resetGame(false)" class="flex-1 btn-3d bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 px-4 rounded-xl text-sm">Main Lagi</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * INTEGRASI SDK PORTAL GAMEZONE ID & DAFTAR ITEM TOKO TERDETEKSI OTOMATIS
+         * ============================================================================
+         */
+        const SHOP_ITEMS = [
+            { id: 'board_emerald', name: 'Tema Papan: Zamrud Kerajaan', price: 15000 },
+            { id: 'board_mahogany', name: 'Tema Papan: Kayu Mahoni Klasik', price: 20000 },
+            { id: 'board_cyber', name: 'Tema Papan: Neon Cyber', price: 30000 },
+            { id: 'board_jelly_pastel', name: 'Tema Papan: Jelly Pastel (Mightea)', price: 25000 },
+            { id: 'board_jelly_matcha', name: 'Tema Papan: Jelly Matcha & Krim', price: 25000 },
+            { id: 'board_pixel_stone', name: 'Tema Papan: Pixel Stone (PulsarCP)', price: 22000 },
+            { id: 'board_pixel_fantasy', name: 'Tema Papan: Pixel Fantasy (PulsarCP)', price: 32000 },
+            { id: 'pieces_gold_ruby', name: 'Gaya Bidak: Emas & Ruby', price: 25000 },
+            { id: 'pieces_frost_jade', name: 'Gaya Bidak: Kristal Es & Giok', price: 35000 },
+            { id: 'pieces_jelly_pudding', name: 'Gaya Bidak: Jelly Pudding (Mightea)', price: 30000 },
+            { id: 'pieces_jelly_berry', name: 'Gaya Bidak: Jelly Blue Soda (Mightea)', price: 35000 },
+            { id: 'pieces_pixel_classic', name: 'Gaya Bidak: Pixel Classic (PulsarCP)', price: 28000 },
+            { id: 'pieces_pixel_fantasy', name: 'Gaya Bidak: Pixel Fantasy (PulsarCP)', price: 40000 },
+            { id: 'trail_gold', name: 'Efek Jejak: Bintang Emas', price: 15000 },
+            { id: 'trail_fire', name: 'Efek Jejak: Api Naga', price: 22000 },
+            { id: 'trail_ice', name: 'Efek Jejak: Es Kristal', price: 22000 },
+            { id: 'trail_rainbow', name: 'Efek Jejak: Pelangi Neon', price: 30000 },
+            { id: 'trail_shadow', name: 'Efek Jejak: Bayangan Ungu', price: 25000 },
+            { id: 'trail_sakura', name: 'Efek Jejak: Kelopak Sakura', price: 28000 },
+            { id: 'consumable_hint', name: 'Power-Up: Petunjuk Langkah AI (1x)', price: 10000 },
+            { id: 'consumable_undo', name: 'Power-Up: Kupon Undo Langkah (1x)', price: 8000 }
+        ];
+
+        try {
+            window.parent.postMessage({ type: 'GZ_REGISTER_ITEMS', items: SHOP_ITEMS }, '*');
+        } catch (e) {}
+
+        let portalUser = null;
+        let portalPriceMap = {};
+        let pendingPortalShopItem = null;
+
+        /**
+         * ============================================================================
+         * KOLEKSI SKIN, PAPAN, BIDAK & EFEK JEJAK
+         * ============================================================================
+         */
+        const SHOP_CATALOG = {
+            boards: [
+                { id: 'board_classic', name: 'Slate Klasik', desc: 'Ubin batu tulis bersih dengan bingkai emas.', price: 0, light: '#f1f5f9', dark: '#475569', frame: '#0f172a', accent: '#f59e0b', style: 'flat' },
+                { id: 'board_emerald', name: 'Zamrud Kerajaan', desc: 'Nuansa hijau zamrud turnamen catur internasional.', price: 120, light: '#ecfdf5', dark: '#059669', frame: '#064e3b', accent: '#34d399', style: 'flat' },
+                { id: 'board_mahogany', name: 'Kayu Mahoni Klasik', desc: 'Tekstur papan kayu hangat bergaya grandmaster.', price: 180, light: '#fef3c7', dark: '#92400e', frame: '#451a03', accent: '#fbbf24', style: 'flat' },
+                { id: 'board_cyber', name: 'Neon Cyber', desc: 'Grid futuristik gelap dengan pendaran cyan elektrik.', price: 250, light: '#1e293b', dark: '#090d16', frame: '#020617', accent: '#38bdf8', style: 'flat' },
+                { id: 'board_jelly_pastel', name: 'Jelly Pastel (Mightea)', desc: 'Terinspirasi Jelly Chess Assets: ubin kenyal pink stroberi & krem.', price: 200, light: '#fff5f7', dark: '#f472b6', frame: '#be185d', accent: '#fbcfe8', style: 'jelly' },
+                { id: 'board_jelly_matcha', name: 'Jelly Matcha & Krim', desc: 'Terinspirasi Jelly Chess Assets: ubin puding matcha lembut.', price: 220, light: '#f7fee7', dark: '#65a30d', frame: '#365314', accent: '#bef264', style: 'jelly' },
+                { id: 'board_pixel_stone', name: 'Pixel Stone (PulsarCP)', desc: 'Terinspirasi PulsarCP 32x32 Pixel Art: ubin batu piksel retro.', price: 190, light: '#cbd5e1', dark: '#475569', frame: '#1e293b', accent: '#94a3b8', style: 'pixel' },
+                { id: 'board_pixel_fantasy', name: 'Pixel Fantasy (PulsarCP)', desc: 'Terinspirasi PulsarCP Fantasy Pack: ubin lumut & ungu kastil.', price: 280, light: '#fde68a', dark: '#6d28d9', frame: '#2e1065', accent: '#c4b5fd', style: 'pixel' }
+            ],
+            pieces: [
+                { id: 'pieces_ivory', name: 'Gading & Obsidian', desc: 'Bidak klasik kontras tinggi yang tajam dan elegan.', price: 0, wFill: '#ffffff', wStroke: '#1e293b', bFill: '#1e293b', bStroke: '#f8fafc', style: 'vector' },
+                { id: 'pieces_gold_ruby', name: 'Emas & Ruby', desc: 'Pasukan emas murni melawan ksatria merah delima.', price: 200, wFill: '#fde047', wStroke: '#78350f', bFill: '#be123c', bStroke: '#ffe4e6', style: 'vector' },
+                { id: 'pieces_frost_jade', name: 'Kristal Es & Giok', desc: 'Bidak biru es berkilau melawan giok hijau tua.', price: 280, wFill: '#bae6fd', wStroke: '#0369a1', bFill: '#065f46', bStroke: '#a7f3d0', style: 'vector' },
+                { id: 'pieces_jelly_pudding', name: 'Jelly Pudding (Mightea)', desc: 'Bidak jeli transparan imut bergaya Mightea dengan kilau lembut.', price: 260, wFill: '#fff1f2', wStroke: '#fb7185', bFill: '#7e22ce', bStroke: '#e9d5ff', style: 'jelly' },
+                { id: 'pieces_jelly_berry', name: 'Jelly Blue Soda (Mightea)', desc: 'Bidak jeli biru soda & karamel manis menggemaskan.', price: 300, wFill: '#e0f2fe', wStroke: '#0284c7', bFill: '#d97706', bStroke: '#fef3c7', style: 'jelly' },
+                { id: 'pieces_pixel_classic', name: 'Pixel Classic (PulsarCP)', desc: 'Sprite piksel retro 16-bit tajam ala PulsarCP Chess Pack.', price: 240, wFill: '#f8fafc', wStroke: '#0f172a', bFill: '#334155', bStroke: '#f1f5f9', style: 'pixel' },
+                { id: 'pieces_pixel_fantasy', name: 'Pixel Fantasy (PulsarCP)', desc: 'Sprite piksel ksatria emas & raja iblis ungu ala PulsarCP.', price: 340, wFill: '#fef08a', wStroke: '#854d0e', bFill: '#581c87', bStroke: '#f3e8ff', style: 'pixel' }
+            ],
+            effects: [
+                { id: 'trail_none', name: 'Tanpa Jejak', desc: 'Pergerakan bidak standar tanpa partikel tambahan.', price: 0, type: 'permanent', icon: '⚪' },
+                { id: 'trail_gold', name: 'Jejak Bintang Emas', desc: 'Memancarkan percikan bintang emas saat bidak meluncur.', price: 150, type: 'permanent', icon: '✨' },
+                { id: 'trail_fire', name: 'Jejak Api Naga', desc: 'Bara api menyala yang membumbung naik mengikuti langkah.', price: 220, type: 'permanent', icon: '🔥' },
+                { id: 'trail_ice', name: 'Jejak Es Kristal', desc: 'Serpihan kristal es biru berkilau yang melayang lembut.', price: 220, type: 'permanent', icon: '❄️' },
+                { id: 'trail_rainbow', name: 'Jejak Pelangi Neon', desc: 'Spektrum cahaya warna-warni dinamis di sepanjang lintasan.', price: 300, type: 'permanent', icon: '🌈' },
+                { id: 'trail_shadow', name: 'Jejak Bayangan Ungu', desc: 'Kabut energi gelap & ungu mistis penuh aura.', price: 250, type: 'permanent', icon: '🔮' },
+                { id: 'trail_sakura', name: 'Jejak Kelopak Sakura', desc: 'Kelopak bunga sakura merah muda yang berputar tertiup angin.', price: 280, type: 'permanent', icon: '🌸' },
+                { id: 'consumable_hint', name: 'Petunjuk Taktis (1x)', desc: 'Menyorot langkah terbaik dari AI langsung di papan sekarang!', price: 60, type: 'consumable', icon: '💡' },
+                { id: 'consumable_undo', name: 'Kupon Undo Langkah (1x)', desc: 'Menambah +1 stok Undo untuk membatalkan langkah sebelumnya.', price: 50, type: 'consumable', icon: '↩️' }
+            ]
+        };
+
+        const DEFAULT_SHOP_DATA = {
+            coins: 150,
+            undoCharges: 2,
+            unlocked: ['board_classic', 'pieces_ivory', 'trail_none'],
+            equipped: {
+                board: 'board_classic',
+                pieces: 'pieces_ivory',
+                trail: 'trail_none'
+            }
+        };
+
+        let shopData = JSON.parse(JSON.stringify(DEFAULT_SHOP_DATA));
+        let activeShopTab = 'boards';
+
+        function loadShopData() {
+            try {
+                const saved = localStorage.getItem('royal_2d_chess_shop_v2');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    shopData = {
+                        coins: typeof parsed.coins === 'number' ? parsed.coins : 150,
+                        undoCharges: typeof parsed.undoCharges === 'number' ? parsed.undoCharges : 2,
+                        unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : ['board_classic', 'pieces_ivory', 'trail_none'],
+                        equipped: {
+                            board: (parsed.equipped && parsed.equipped.board) || 'board_classic',
+                            pieces: (parsed.equipped && parsed.equipped.pieces) || 'pieces_ivory',
+                            trail: (parsed.equipped && parsed.equipped.trail) || 'trail_none'
+                        }
+                    };
+                }
+            } catch (e) {}
+            updateCoinUI();
+            updateUndoBtnUI();
+        }
+
+        function saveShopData() {
+            try {
+                localStorage.setItem('royal_2d_chess_shop_v2', JSON.stringify(shopData));
+            } catch (e) {}
+            updateCoinUI();
+            updateUndoBtnUI();
+        }
+
+        function addCoins(amount) {
+            shopData.coins += amount;
+            saveShopData();
+        }
+
+        function updateCoinUI() {
+            const bal = shopData.coins;
+            const b1 = document.getElementById('coinBalanceText');
+            const b2 = document.getElementById('shopCoinText');
+            if (b1) b1.textContent = bal;
+            if (b2) b2.textContent = bal;
+        }
+
+        function updateUndoBtnUI() {
+            const btn = document.getElementById('undoBtn');
+            if (!btn) return;
+            const charges = shopData.undoCharges || 0;
+            btn.innerHTML = `<span>↩️</span> Undo (${charges})`;
+        }
+
+        function showGameToast(msg, icon = '✨') {
+            const toast = document.getElementById('gameToast');
+            const content = document.getElementById('gameToastContent');
+            if (!toast || !content) return;
+            content.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 3000);
+        }
+
+        function getActiveBoardTheme() {
+            return SHOP_CATALOG.boards.find(b => b.id === shopData.equipped.board) || SHOP_CATALOG.boards[0];
+        }
+
+        function getActivePieceTheme() {
+            return SHOP_CATALOG.pieces.find(p => p.id === shopData.equipped.pieces) || SHOP_CATALOG.pieces[0];
+        }
+
+        /**
+         * ============================================================================
+         * SISTEM SKOR TAKTIS & SINKRONISASI PRESTASI PORTAL
+         * ============================================================================
+         */
+        const CHESS_ACHIEVEMENTS = [
+            { id: 'ach_chess_first_move', icon: '♟️', title: 'Langkah Pertama', desc: 'Memulai pertandingan catur di Royal 2D Chess!' },
+            { id: 'ach_chess_castle', icon: '🏰', title: 'Ahli Rokade', desc: 'Melakukan gerakan Rokade untuk melindungi Raja!' },
+            { id: 'ach_chess_promote', icon: '👑', title: 'Promosi Pion', desc: 'Mempromosikan Pion hingga ujung papan!' },
+            { id: 'ach_chess_queen_hunter', icon: '⚔️', title: 'Pemburu Menteri', desc: 'Berhasil menangkap Menteri lawan!' },
+            { id: 'ach_chess_checkmate', icon: '🏆', title: 'Grandmaster Skakmat', desc: 'Memenangkan pertandingan dengan Skakmat!' },
+            { id: 'ach_chess_pro_win', icon: '🧠', title: 'Penakluk AI Ahli', desc: 'Mengalahkan AI tingkat Susah atau Professional!' },
+            { id: 'ach_chess_collector', icon: '🛒', title: 'Kolektor Item Catur', desc: 'Membeli item skin atau power-up di Toko Catur!' }
+        ];
+
+        const CAPTURE_POINT_VALUES = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 100 };
+
+        let matchScore = 0;
+        let unlockedAchievementIds = new Set();
+
+        function loadAchievementState() {
+            try {
+                const raw = localStorage.getItem('royal_2d_chess_achievements_v1');
+                if (raw) {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr)) unlockedAchievementIds = new Set(arr);
+                }
+            } catch (e) {}
+            renderAchievementsUI();
+        }
+
+        function saveAchievementState() {
+            try {
+                localStorage.setItem('royal_2d_chess_achievements_v1', JSON.stringify(Array.from(unlockedAchievementIds)));
+            } catch (e) {}
+        }
+
+        function renderAchievementsUI() {
+            const countEl = document.getElementById('achievementCountText');
+            const rowEl = document.getElementById('achievementBadgesRow');
+            if (countEl) {
+                countEl.textContent = `${unlockedAchievementIds.size} / ${CHESS_ACHIEVEMENTS.length}`;
+            }
+            if (rowEl) {
+                rowEl.innerHTML = CHESS_ACHIEVEMENTS.map(a => {
+                    const unlocked = unlockedAchievementIds.has(a.id);
+                    return `<span title="${a.title}: ${a.desc}" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border transition ${
+                        unlocked
+                            ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 shadow-sm'
+                            : 'bg-slate-950/70 border-slate-800 text-slate-500 opacity-60'
+                    }">${a.icon}</span>`;
+                }).join('');
+            }
+        }
+
+        function updateMatchScoreUI() {
+            const formatted = matchScore.toLocaleString('id-ID');
+            const el = document.getElementById('matchScoreText');
+            const miniEl = document.getElementById('mobileScoreMini');
+            if (el) el.textContent = formatted;
+            if (miniEl) miniEl.textContent = formatted;
+        }
+
+        function syncProgressToPortal() {
+            const level = Math.max(1, Math.floor(moveHistory.length / 8) + 1);
+            try {
+                window.parent.postMessage({
+                    type: 'GZ_SAVE_PROGRESS',
+                    progress: {
+                        level,
+                        score: matchScore,
+                        moves: moveHistory.length,
+                        coins: shopData.coins
+                    }
+                }, '*');
+            } catch (e) {}
+        }
+
+        function triggerPortalAchievement(achId) {
+            const ach = CHESS_ACHIEVEMENTS.find(a => a.id === achId);
+            if (!ach) return;
+            const isFirstTime = !unlockedAchievementIds.has(ach.id);
+            if (isFirstTime) {
+                unlockedAchievementIds.add(ach.id);
+                saveAchievementState();
+                renderAchievementsUI();
+                const lastLabel = document.getElementById('lastAchievementLabel');
+                if (lastLabel) lastLabel.textContent = `${ach.icon} ${ach.title}`;
+                showGameToast(`Prestasi Terbuka: ${ach.title}!`, ach.icon);
+            }
+            try {
+                window.parent.postMessage({
+                    type: 'GZ_UNLOCK_ACHIEVEMENT',
+                    achievement: { id: ach.id, title: ach.title, desc: ach.desc }
+                }, '*');
+            } catch (e) {}
+        }
+
+        /**
+         * ============================================================================
+         * KONSTANTA & STATE GAME CATUR
+         * ============================================================================
+         */
+        const COLORS = { WHITE: 'w', BLACK: 'b' };
+        const PIECE_TYPES = { PAWN: 'p', ROOK: 'r', KNIGHT: 'n', BISHOP: 'b', QUEEN: 'q', KING: 'k' };
+        const UNICODE_PIECES = {
+            w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+            b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+        };
+
+        const PIXEL_ART_SPRITES = {
+            p: [
+                '....XXXX....',
+                '...XXXXXX...',
+                '...XXXXXX...',
+                '....XXXX....',
+                '.....XX.....',
+                '...XXXXXX...',
+                '....XXXX....',
+                '....XXXX....',
+                '...XXXXXX...',
+                '..XXXXXXXX..',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.'
+            ],
+            r: [
+                '.XX..XX..XX.',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.',
+                '..XXXXXXXX..',
+                '...XXXXXX...',
+                '...XXXXXX...',
+                '...XXXXXX...',
+                '...XXXXXX...',
+                '..XXXXXXXX..',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.'
+            ],
+            n: [
+                '....XXXXX...',
+                '...XXXXXXX..',
+                '..XXXXXXXXX.',
+                '.XXXX.XXXXXX',
+                'XXXXX..XXXXX',
+                'XXXX...XXXXX',
+                '......XXXXXX',
+                '.....XXXXXX.',
+                '....XXXXXXX.',
+                '...XXXXXXXX.',
+                '..XXXXXXXXXX',
+                '.XXXXXXXXXXX'
+            ],
+            b: [
+                '.....XX.....',
+                '....XXXX....',
+                '...XXXXXX...',
+                '..XXXX.XXX..',
+                '..XXX.XXXX..',
+                '...XXXXXX...',
+                '....XXXX....',
+                '....XXXX....',
+                '...XXXXXX...',
+                '..XXXXXXXX..',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.'
+            ],
+            q: [
+                '.X..X..X..X.',
+                '.X..X..X..X.',
+                '.XXXXXXXXXX.',
+                '..XXXXXXXX..',
+                '..XXXXXXXX..',
+                '...XXXXXX...',
+                '...XXXXXX...',
+                '...XXXXXX...',
+                '..XXXXXXXX..',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.'
+            ],
+            k: [
+                '.....XX.....',
+                '....XXXX....',
+                '.....XX.....',
+                '..XXXXXXXX..',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.',
+                '..XXXXXXXX..',
+                '...XXXXXX...',
+                '..XXXXXXXX..',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.',
+                '.XXXXXXXXXX.'
+            ]
+        };
+
+        let board = [];
+        let turn = COLORS.WHITE;
+        let playerColor = COLORS.WHITE;
+        let selectedSquare = null;
+        let validMoves = [];
+        let moveHistory = [];
+        let captured = { w: [], b: [] };
+        let castlingRights = { w: { k: true, q: true }, b: { k: true, q: true } };
+        let enPassantTarget = null;
+        let gameOver = false;
+        let gameMode = 'ai'; // 'ai' | 'pvp' | 'online'
+        let aiThinking = false;
+        let soundEnabled = true;
+
+        const AI_LEVELS = [
+            { id: 'very_easy', label: 'Sangat Mudah', depth: 1, randomness: 140, reward: 30, icon: '🌱' },
+            { id: 'easy', label: 'Mudah', depth: 1, randomness: 55, reward: 50, icon: '🙂' },
+            { id: 'medium', label: 'Menengah', depth: 2, randomness: 18, reward: 100, icon: '🎯' },
+            { id: 'hardish', label: 'Agak Susah', depth: 2, randomness: 4, reward: 150, icon: '🔥' },
+            { id: 'hard', label: 'Susah', depth: 3, randomness: 0, reward: 220, icon: '⚔️' },
+            { id: 'pro', label: 'Professional', depth: 4, randomness: 0, reward: 350, icon: '👑' }
+        ];
+        let aiDifficultyIndex = 2;
+
+        // Variabel Online Multiplayer (PeerJS + Fallback BroadcastChannel/LocalStorage)
+        let peerInstance = null;
+        let onlineConn = null;
+        let onlineBroadcast = null;
+        let onlineUsingLocalFallback = false;
+        let isOnlineHost = false;
+        let myRoomCode = '';
+        let isCoinTossing = false;
+        const ONLINE_STORAGE_PREFIX = 'royalchess_room_msg_';
+
+        let lastMove = null;
+        let hintSquare = null;
+        let pendingPromotionMove = null;
+
+        // Variabel Visual 2D Halus & Interaksi Drag
+        let currentRotation = 0;
+        let targetRotation = 0;
+        let activeAnimation = null;
+        let trailParticles = [];
+        let pulseRings = [];
+        let hoverSquare = null;
+        let draggingState = null;
+        let selectionScale = 1.0;
+        let activeTouchId = null;
+
+        const canvas = document.getElementById('chessCanvas');
+        const ctx = canvas.getContext('2d');
+        let boardMetrics = { startX: 0, startY: 0, tileSize: 64, boardSize: 512 };
+
+        /**
+         * ============================================================================
+         * WEB WORKER AI (Perhitungan Langkah Tanpa Lag)
+         * ============================================================================
+         */
+        let aiWorker = null;
+
+        function initAIWorker() {
+            const workerCode = `
+                const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+                const PST = {
+                    p: [
+                        [0,  0,  0,  0,  0,  0,  0,  0],
+                        [50, 50, 50, 50, 50, 50, 50, 50],
+                        [10, 10, 20, 30, 30, 20, 10, 10],
+                        [5,  5, 10, 25, 25, 10,  5,  5],
+                        [0,  0,  0, 20, 20,  0,  0,  0],
+                        [5, -5,-10,  0,  0,-10, -5,  5],
+                        [5, 10, 10,-20,-20, 10, 10,  5],
+                        [0,  0,  0,  0,  0,  0,  0,  0]
+                    ],
+                    n: [
+                        [-50,-40,-30,-30,-30,-30,-40,-50],
+                        [-40,-20,  0,  0,  0,  0,-20,-40],
+                        [-30,  0, 10, 15, 15, 10,  0,-30],
+                        [-30,  5, 15, 20, 20, 15,  5,-30],
+                        [-30,  0, 15, 20, 20, 15,  0,-30],
+                        [-30,  5, 10, 15, 15, 10,  5,-30],
+                        [-40,-20,  0,  5,  5,  0,-20,-40],
+                        [-50,-40,-30,-30,-30,-30,-40,-50]
+                    ],
+                    b: [
+                        [-20,-10,-10,-10,-10,-10,-10,-20],
+                        [-10,  0,  0,  0,  0,  0,  0,-10],
+                        [-10,  0,  5, 10, 10,  5,  0,-10],
+                        [-10,  5,  5, 10, 10,  5,  5,-10],
+                        [-10,  0, 10, 10, 10, 10,  0,-10],
+                        [-10, 10, 10, 10, 10, 10, 10,-10],
+                        [-10,  5,  0,  0,  0,  0,  5,-10],
+                        [-20,-10,-10,-10,-10,-10,-10,-20]
+                    ],
+                    r: [
+                        [0,  0,  0,  0,  0,  0,  0,  0],
+                        [5, 10, 10, 10, 10, 10, 10,  5],
+                        [-5,  0,  0,  0,  0,  0,  0, -5],
+                        [-5,  0,  0,  0,  0,  0,  0, -5],
+                        [-5,  0,  0,  0,  0,  0,  0, -5],
+                        [-5,  0,  0,  0,  0,  0,  0, -5],
+                        [-5,  0,  0,  0,  0,  0,  0, -5],
+                        [0,  0,  0,  5,  5,  0,  0,  0]
+                    ],
+                    q: [
+                        [-20,-10,-10, -5, -5,-10,-10,-20],
+                        [-10,  0,  0,  0,  0,  0,  0,-10],
+                        [-10,  0,  5,  5,  5,  5,  0,-10],
+                        [-5,  0,  5,  5,  5,  5,  0, -5],
+                        [0,  0,  5,  5,  5,  5,  0, -5],
+                        [-10,  5,  5,  5,  5,  5,  0,-10],
+                        [-10,  0,  5,  0,  0,  0,  0,-10],
+                        [-20,-10,-10, -5, -5,-10,-10,-20]
+                    ],
+                    k: [
+                        [-30,-40,-40,-50,-50,-40,-40,-30],
+                        [-30,-40,-40,-50,-50,-40,-40,-30],
+                        [-30,-40,-40,-50,-50,-40,-40,-30],
+                        [-30,-40,-40,-50,-50,-40,-40,-30],
+                        [-20,-30,-30,-40,-40,-30,-30,-20],
+                        [-10,-20,-20,-20,-20,-20,-20,-10],
+                        [20, 20,  0,  0,  0,  0, 20, 20],
+                        [20, 30, 10,  0,  0, 10, 30, 20]
+                    ]
+                };
+
+                function isInside(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+                function cloneBoard(b) { return b.map(row => row.map(cell => cell ? { ...cell } : null)); }
+
+                function getPseudoLegalMoves(b, color, cr, ep) {
+                    const moves = [];
+                    for (let r = 0; r < 8; r++) {
+                        for (let c = 0; c < 8; c++) {
+                            const p = b[r][c];
+                            if (!p || p.color !== color) continue;
+                            const dir = color === 'w' ? -1 : 1;
+                            const startRow = color === 'w' ? 6 : 1;
+                            const promoRow = color === 'w' ? 0 : 7;
+
+                            if (p.type === 'p') {
+                                if (isInside(r + dir, c) && !b[r + dir][c]) {
+                                    moves.push({ fromR: r, fromC: c, toR: r + dir, toC: c, special: (r + dir === promoRow) ? 'promotion' : null });
+                                    if (r === startRow && !b[r + dir * 2][c]) {
+                                        moves.push({ fromR: r, fromC: c, toR: r + dir * 2, toC: c, special: 'doublePawn' });
+                                    }
+                                }
+                                for (const dc of [-1, 1]) {
+                                    const nr = r + dir, nc = c + dc;
+                                    if (!isInside(nr, nc)) continue;
+                                    const target = b[nr][nc];
+                                    if (target && target.color !== color) {
+                                        moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, special: (nr === promoRow) ? 'promotion' : null });
+                                    } else if (ep && ep.r === nr && ep.c === nc) {
+                                        moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, special: 'enPassant' });
+                                    }
+                                }
+                            } else if (p.type === 'n') {
+                                for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                                    const nr = r + dr, nc = c + dc;
+                                    if (isInside(nr, nc) && (!b[nr][nc] || b[nr][nc].color !== color)) {
+                                        moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                    }
+                                }
+                            } else if (p.type === 'k') {
+                                for (let dr = -1; dr <= 1; dr++) {
+                                    for (let dc = -1; dc <= 1; dc++) {
+                                        if (dr === 0 && dc === 0) continue;
+                                        const nr = r + dr, nc = c + dc;
+                                        if (isInside(nr, nc) && (!b[nr][nc] || b[nr][nc].color !== color)) {
+                                            moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                        }
+                                    }
+                                }
+                                if (cr && cr[color]) {
+                                    const row = color === 'w' ? 7 : 0;
+                                    if (r === row && c === 4) {
+                                        if (cr[color].k && !b[row][5] && !b[row][6] && b[row][7] && b[row][7].type === 'r' && b[row][7].color === color) {
+                                            moves.push({ fromR: r, fromC: c, toR: row, toC: 6, special: 'castleKing' });
+                                        }
+                                        if (cr[color].q && !b[row][3] && !b[row][2] && !b[row][1] && b[row][0] && b[row][0].type === 'r' && b[row][0].color === color) {
+                                            moves.push({ fromR: r, fromC: c, toR: row, toC: 2, special: 'castleQueen' });
+                                        }
+                                    }
+                                }
+                            } else {
+                                const dirs = p.type === 'r' ? [[-1,0],[1,0],[0,-1],[0,1]] : p.type === 'b' ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+                                for (const [dr, dc] of dirs) {
+                                    let nr = r + dr, nc = c + dc;
+                                    while (isInside(nr, nc)) {
+                                        if (!b[nr][nc]) {
+                                            moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                        } else {
+                                            if (b[nr][nc].color !== color) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                            break;
+                                        }
+                                        nr += dr; nc += dc;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return moves;
+                }
+
+                function isSquareAttacked(b, r, c, attackerColor) {
+                    const opp = attackerColor === 'w' ? 'b' : 'w';
+                    const moves = getPseudoLegalMoves(b, attackerColor, { [attackerColor]: { k: false, q: false }, [opp]: { k: false, q: false } }, null);
+                    return moves.some(m => m.toR === r && m.toC === c);
+                }
+
+                function findKing(b, color) {
+                    for (let r = 0; r < 8; r++) {
+                        for (let c = 0; c < 8; c++) {
+                            if (b[r][c] && b[r][c].color === color && b[r][c].type === 'k') return { r, c };
+                        }
+                    }
+                    return null;
+                }
+
+                function isInCheck(b, color) {
+                    const kingPos = findKing(b, color);
+                    if (!kingPos) return false;
+                    return isSquareAttacked(b, kingPos.r, kingPos.c, color === 'w' ? 'b' : 'w');
+                }
+
+                function applyMoveToBoard(b, move) {
+                    const nb = cloneBoard(b);
+                    const piece = nb[move.fromR][move.fromC];
+                    if (!piece) return nb;
+                    if (move.special === 'enPassant') nb[move.fromR][move.toC] = null;
+                    if (move.special === 'castleKing') { nb[move.fromR][5] = nb[move.fromR][7]; nb[move.fromR][7] = null; }
+                    else if (move.special === 'castleQueen') { nb[move.fromR][3] = nb[move.fromR][0]; nb[move.fromR][0] = null; }
+                    nb[move.toR][move.toC] = piece;
+                    nb[move.fromR][move.fromC] = null;
+                    if (move.special === 'promotion') nb[move.toR][move.toC] = { type: 'q', color: piece.color };
+                    return nb;
+                }
+
+                function getAllLegalMoves(b, color, cr, ep) {
+                    const pseudo = getPseudoLegalMoves(b, color, cr, ep);
+                    const opp = color === 'w' ? 'b' : 'w';
+                    return pseudo.filter(move => {
+                        if (move.special === 'castleKing' || move.special === 'castleQueen') {
+                            if (isInCheck(b, color)) return false;
+                            const passCol = move.special === 'castleKing' ? 5 : 3;
+                            if (isSquareAttacked(b, move.fromR, passCol, opp)) return false;
+                        }
+                        return !isInCheck(applyMoveToBoard(b, move), color);
+                    });
+                }
+
+                function evaluateBoard(b, aiColor) {
+                    let score = 0;
+                    for (let r = 0; r < 8; r++) {
+                        for (let c = 0; c < 8; c++) {
+                            const p = b[r][c];
+                            if (!p) continue;
+                            const tableRow = p.color === 'w' ? r : 7 - r;
+                            const positional = (PST[p.type] && PST[p.type][tableRow]) ? PST[p.type][tableRow][c] : 0;
+                            const val = PIECE_VALUES[p.type] + positional;
+                            score += (p.color === aiColor) ? val : -val;
+                        }
+                    }
+                    return score;
+                }
+
+                function orderMoves(b, moves) {
+                    return moves.sort((a, m2) => {
+                        let sA = 0, sB = 0;
+                        if (b[a.toR][a.toC]) sA += 10 * PIECE_VALUES[b[a.toR][a.toC].type] - PIECE_VALUES[b[a.fromR][a.fromC].type];
+                        if (b[m2.toR][m2.toC]) sB += 10 * PIECE_VALUES[b[m2.toR][m2.toC].type] - PIECE_VALUES[b[m2.fromR][m2.fromC].type];
+                        if (a.special === 'promotion') sA += 800;
+                        if (m2.special === 'promotion') sB += 800;
+                        return sB - sA;
+                    });
+                }
+
+                function minimax(b, depth, alpha, beta, isMaximizing, aiColor) {
+                    const oppColor = aiColor === 'w' ? 'b' : 'w';
+                    const currColor = isMaximizing ? aiColor : oppColor;
+                    if (depth === 0) return evaluateBoard(b, aiColor);
+
+                    const legalMoves = orderMoves(b, getAllLegalMoves(b, currColor, null, null));
+                    if (legalMoves.length === 0) {
+                        if (isInCheck(b, currColor)) return isMaximizing ? (-99999 - depth) : (99999 + depth);
+                        return 0;
+                    }
+
+                    if (isMaximizing) {
+                        let maxEval = -Infinity;
+                        for (const move of legalMoves) {
+                            const ev = minimax(applyMoveToBoard(b, move), depth - 1, alpha, beta, false, aiColor);
+                            maxEval = Math.max(maxEval, ev);
+                            alpha = Math.max(alpha, ev);
+                            if (beta <= alpha) break;
+                        }
+                        return maxEval;
+                    } else {
+                        let minEval = Infinity;
+                        for (const move of legalMoves) {
+                            const ev = minimax(applyMoveToBoard(b, move), depth - 1, alpha, beta, true, aiColor);
+                            minEval = Math.min(minEval, ev);
+                            beta = Math.min(beta, ev);
+                            if (beta <= alpha) break;
+                        }
+                        return minEval;
+                    }
+                }
+
+                self.onmessage = function(e) {
+                    const { board, aiColor, castlingRights, enPassantTarget, isHint, depth, randomness } = e.data;
+                    const legalMoves = orderMoves(board, getAllLegalMoves(board, aiColor, castlingRights, enPassantTarget));
+                    if (legalMoves.length === 0) {
+                        self.postMessage({ bestMove: null, isHint });
+                        return;
+                    }
+                    let bestMove = legalMoves[0];
+                    let bestVal = -Infinity;
+                    const searchDepth = depth || 2;
+                    const noiseRange = randomness || 0;
+                    for (const move of legalMoves) {
+                        const nextB = applyMoveToBoard(board, move);
+                        const noise = noiseRange > 0 ? ((Math.random() - 0.5) * noiseRange) : 0;
+                        const val = minimax(nextB, searchDepth - 1, -Infinity, Infinity, false, aiColor) + noise;
+                        if (val > bestVal) {
+                            bestVal = val;
+                            bestMove = move;
+                        }
+                    }
+                    self.postMessage({ bestMove, isHint });
+                };
+            `;
+            try {
+                const blob = new Blob([workerCode], { type: 'application/javascript' });
+                aiWorker = new Worker(URL.createObjectURL(blob));
+                aiWorker.onmessage = function(e) {
+                    const { bestMove, isHint } = e.data;
+                    if (isHint) {
+                        if (bestMove) {
+                            hintSquare = { r: bestMove.toR, c: bestMove.toC, fromR: bestMove.fromR, fromC: bestMove.fromC };
+                            playSound('buy');
+                        }
+                        return;
+                    }
+                    aiThinking = false;
+                    if (bestMove && !gameOver) {
+                        executeMove(bestMove, 'q');
+                    }
+                };
+            } catch (err) {
+                aiWorker = null;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * AUDIO SINTETIS (Tone.js)
+         * ============================================================================
+         */
+        let synth = null;
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.14, sustain: 0.04, release: 0.25 }
+                }).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                if (type === 'move') synth.triggerAttackRelease('C4', '16n', now);
+                else if (type === 'capture') {
+                    synth.triggerAttackRelease('E3', '16n', now);
+                    synth.triggerAttackRelease('G2', '16n', now + 0.04);
+                } else if (type === 'check') {
+                    synth.triggerAttackRelease('A4', '16n', now);
+                    synth.triggerAttackRelease('Eb5', '8n', now + 0.08);
+                } else if (type === 'select') {
+                    synth.triggerAttackRelease('G4', '32n', now);
+                } else if (type === 'buy') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                } else if (type === 'gameover') {
+                    synth.triggerAttackRelease(['C4', 'E4', 'G4', 'C5'], '4n', now);
+                }
+            } catch (e) {}
+        }
+
+        /**
+         * ============================================================================
+         * INISIALISASI PAPAN CATUR
+         * ============================================================================
+         */
+        function initBoard() {
+            board = Array(8).fill(null).map(() => Array(8).fill(null));
+            const backRank = [
+                PIECE_TYPES.ROOK, PIECE_TYPES.KNIGHT, PIECE_TYPES.BISHOP, PIECE_TYPES.QUEEN,
+                PIECE_TYPES.KING, PIECE_TYPES.BISHOP, PIECE_TYPES.KNIGHT, PIECE_TYPES.ROOK
+            ];
+            for (let c = 0; c < 8; c++) {
+                board[0][c] = { type: backRank[c], color: COLORS.BLACK };
+                board[1][c] = { type: PIECE_TYPES.PAWN, color: COLORS.BLACK };
+                board[6][c] = { type: PIECE_TYPES.PAWN, color: COLORS.WHITE };
+                board[7][c] = { type: backRank[c], color: COLORS.WHITE };
+            }
+        }
+
+        function setupFreshBoardState() {
+            initBoard();
+            turn = COLORS.WHITE;
+            selectedSquare = null;
+            validMoves = [];
+            moveHistory = [];
+            captured = { w: [], b: [] };
+            castlingRights = { w: { k: true, q: true }, b: { k: true, q: true } };
+            enPassantTarget = null;
+            gameOver = false;
+            aiThinking = false;
+            lastMove = null;
+            hintSquare = null;
+            activeAnimation = null;
+            trailParticles = [];
+            pulseRings = [];
+            draggingState = null;
+            matchScore = 0;
+            updateMatchScoreUI();
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('promotionModal').classList.add('hidden');
+            updateUI();
+        }
+
+        function resetGame(skipCoinToss = false) {
+            setupFreshBoardState();
+
+            if (gameMode === 'online') {
+                if (isOnlineReady()) {
+                    if (isOnlineHost && !skipCoinToss) {
+                        openCoinTossModal(true);
+                    }
+                }
+                return;
+            }
+
+            if (!skipCoinToss) {
+                openCoinTossModal(false);
+            } else if (gameMode === 'ai' && playerColor === COLORS.BLACK) {
+                triggerAIMove();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * SISTEM UNDIAN KOIN PENENTUAN WARNA (Putih / Hitam)
+         * ============================================================================
+         */
+        function openCoinTossModal(isOnlineHostTurn = false) {
+            isCoinTossing = true;
+            const modal = document.getElementById('coinTossModal');
+            const sub = document.getElementById('coinTossSubtitle');
+            const resText = document.getElementById('coinTossResultText');
+            const controls = document.getElementById('coinTossControls');
+            const manualRow = document.getElementById('manualColorRow');
+            const coinIcon = document.getElementById('coinVisualIcon');
+            const coinLabel = document.getElementById('coinVisualLabel');
+
+            coinIcon.textContent = '♔';
+            coinLabel.textContent = 'PUTIH / HITAM';
+            resText.textContent = 'Siapa yang akan jalan pertama sebagai Putih?';
+
+            if (gameMode === 'online' && !isOnlineHostTurn) {
+                sub.textContent = 'Menunggu Pembuat Ruang melempar koin undian warna...';
+                controls.classList.add('hidden');
+            } else {
+                sub.textContent = gameMode === 'online'
+                    ? 'Anda adalah Host! Lempar koin untuk mengundi warna Anda & lawan.'
+                    : 'Lempar koin untuk mengundi warna bidak Anda sebelum pertandingan dimulai!';
+                controls.classList.remove('hidden');
+                manualRow.classList.toggle('hidden', gameMode === 'online');
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeCoinTossModal() {
+            isCoinTossing = false;
+            document.getElementById('coinTossModal').classList.add('hidden');
+        }
+
+        function applyAssignedColor(assignedColor, broadcastToPeer = false) {
+            playerColor = assignedColor;
+            targetRotation = playerColor === COLORS.BLACK ? 2 : 0;
+            currentRotation = targetRotation;
+            updateUI();
+
+            if (broadcastToPeer && isOnlineHost && isOnlineReady()) {
+                const guestColor = playerColor === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+                sendOnlineRaw({ type: 'START_MATCH', assignedColor: guestColor });
+            }
+
+            closeCoinTossModal();
+
+            if (gameMode === 'ai' && playerColor === COLORS.BLACK && turn === COLORS.WHITE) {
+                triggerAIMove();
+            }
+        }
+
+        function executeCoinToss() {
+            const flipBtn = document.getElementById('flipCoinBtn');
+            const coinVisual = document.getElementById('coinVisual');
+            const coinIcon = document.getElementById('coinVisualIcon');
+            const coinLabel = document.getElementById('coinVisualLabel');
+            const resText = document.getElementById('coinTossResultText');
+
+            flipBtn.disabled = true;
+            flipBtn.classList.add('opacity-50');
+            resText.textContent = 'Koin sedang berputar di udara...';
+
+            coinVisual.classList.remove('animate-coin-toss');
+            void coinVisual.offsetWidth;
+            coinVisual.classList.add('animate-coin-toss');
+            playSound('select');
+
+            const wonWhite = Math.random() < 0.5;
+            const chosenColor = wonWhite ? COLORS.WHITE : COLORS.BLACK;
+
+            setTimeout(() => {
+                if (wonWhite) {
+                    coinIcon.textContent = '♔';
+                    coinLabel.textContent = 'PUTIH';
+                    resText.innerHTML = '<span class="text-amber-300">Hasil Undian: PUTIH!</span> Anda jalan pertama.';
+                } else {
+                    coinIcon.textContent = '♚';
+                    coinLabel.textContent = 'HITAM';
+                    resText.innerHTML = '<span class="text-sky-300">Hasil Undian: HITAM!</span> Lawan jalan pertama.';
+                }
+                playSound('buy');
+
+                setTimeout(() => {
+                    flipBtn.disabled = false;
+                    flipBtn.classList.remove('opacity-50');
+                    applyAssignedColor(chosenColor, gameMode === 'online' && isOnlineHost);
+                }, 900);
+            }, 1150);
+        }
+
+        function chooseColorDirectly(color) {
+            playSound('select');
+            applyAssignedColor(color, false);
+        }
+
+        /**
+         * ============================================================================
+         * ONLINE MULTIPLAYER (PeerJS P2P + Fallback BroadcastChannel/Storage)
+         * ============================================================================
+         */
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function updateOnlineStatusUI(text, colorClass = 'text-slate-400') {
+            const badge = document.getElementById('onlineStatusBadge');
+            badge.textContent = text;
+            badge.className = `text-[10px] font-bold ${colorClass}`;
+        }
+
+        function toggleJoinRoomBox() {
+            const box = document.getElementById('joinRoomBox');
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) {
+                document.getElementById('joinRoomInput').focus();
+            }
+        }
+
+        function copyRoomCode() {
+            if (!myRoomCode) return;
+            const temp = document.createElement('textarea');
+            temp.value = myRoomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            updateOnlineStatusUI('Kode Disalin! Menunggu Lawan...', 'text-emerald-400');
+            playSound('select');
+        }
+
+        function cleanupOnlineSession() {
+            if (onlineConn) {
+                try { onlineConn.close(); } catch (e) {}
+                onlineConn = null;
+            }
+            if (peerInstance) {
+                try { peerInstance.destroy(); } catch (e) {}
+                peerInstance = null;
+            }
+            if (onlineBroadcast) {
+                try { onlineBroadcast.close(); } catch (e) {}
+                onlineBroadcast = null;
+            }
+            onlineUsingLocalFallback = false;
+            isOnlineHost = false;
+            myRoomCode = '';
+            document.getElementById('createdRoomBox').classList.add('hidden');
+            document.getElementById('joinRoomBox').classList.add('hidden');
+            document.getElementById('onlineRoleInfo').classList.add('hidden');
+            updateOnlineStatusUI('Belum Terhubung', 'text-slate-400');
+        }
+
+        function handleIncomingOnlineData(data) {
+            if (!data || typeof data !== 'object') return;
+            if (data.type === 'JOIN_REQUEST' && isOnlineHost) {
+                sendOnlineRaw({ type: 'JOIN_ACK' });
+                updateOnlineStatusUI('🟢 Terhubung (Lokal/Tab)', 'text-emerald-400');
+                playSound('buy');
+                setupFreshBoardState();
+                openCoinTossModal(true);
+            } else if (data.type === 'JOIN_ACK' && !isOnlineHost) {
+                updateOnlineStatusUI('🟢 Terhubung (Lokal/Tab)', 'text-emerald-400');
+                playSound('buy');
+                setupFreshBoardState();
+                openCoinTossModal(false);
+            } else if (data.type === 'START_MATCH') {
+                setupFreshBoardState();
+                applyAssignedColor(data.assignedColor, false);
+            } else if (data.type === 'MOVE') {
+                const exact = getAllLegalMoves(turn).find(
+                    m => m.fromR === data.move.fromR && m.fromC === data.move.fromC && m.toR === data.move.toR && m.toC === data.move.toC
+                ) || data.move;
+                executeMove(exact, data.promoChoice || 'q');
+            }
+        }
+
+        function sendOnlineRaw(payload) {
+            if (onlineConn && onlineConn.open) {
+                onlineConn.send(payload);
+                return;
+            }
+            if (onlineUsingLocalFallback && myRoomCode) {
+                const packet = { ...payload, _senderHost: isOnlineHost, _ts: Date.now() + Math.random() };
+                if (onlineBroadcast) {
+                    try { onlineBroadcast.postMessage(packet); } catch (e) {}
+                }
+                try {
+                    localStorage.setItem(ONLINE_STORAGE_PREFIX + myRoomCode, JSON.stringify(packet));
+                } catch (e) {}
+            }
+        }
+
+        function activateLocalTabMultiplayer(code, asHost) {
+            onlineUsingLocalFallback = true;
+            myRoomCode = code;
+            isOnlineHost = asHost;
+
+            if ('BroadcastChannel' in window) {
+                try {
+                    onlineBroadcast = new BroadcastChannel('ROYALCHESS_CH_' + code);
+                    onlineBroadcast.onmessage = (ev) => {
+                        if (ev.data && ev.data._senderHost !== isOnlineHost) {
+                            handleIncomingOnlineData(ev.data);
+                        }
+                    };
+                } catch (e) {}
+            }
+
+            if (asHost) {
+                document.getElementById('myRoomCodeText').textContent = code;
+                document.getElementById('createdRoomBox').classList.remove('hidden');
+                updateOnlineStatusUI('Menunggu Lawan (Tab/Lokal)...', 'text-amber-300');
+                playSound('select');
+            } else {
+                updateOnlineStatusUI('Menghubungkan Ruang...', 'text-sky-300');
+                sendOnlineRaw({ type: 'JOIN_REQUEST' });
+            }
+        }
+
+        window.addEventListener('storage', (ev) => {
+            if (!onlineUsingLocalFallback || !myRoomCode) return;
+            if (ev.key === ONLINE_STORAGE_PREFIX + myRoomCode && ev.newValue) {
+                try {
+                    const data = JSON.parse(ev.newValue);
+                    if (data && data._senderHost !== isOnlineHost) {
+                        handleIncomingOnlineData(data);
+                    }
+                } catch (e) {}
+            }
+        });
+
+        function isOnlineReady() {
+            return (onlineConn && onlineConn.open) || onlineUsingLocalFallback;
+        }
+
+        function setupPeerConnectionHandlers(conn) {
+            onlineConn = conn;
+            conn.on('open', () => {
+                updateOnlineStatusUI('🟢 Terhubung (Online)', 'text-emerald-400');
+                playSound('buy');
+                setupFreshBoardState();
+                if (isOnlineHost) {
+                    openCoinTossModal(true);
+                } else {
+                    openCoinTossModal(false);
+                }
+            });
+
+            conn.on('data', (data) => {
+                handleIncomingOnlineData(data);
+            });
+
+            conn.on('close', () => {
+                updateOnlineStatusUI('🔴 Lawan Terputus', 'text-rose-400');
+                onlineConn = null;
+            });
+        }
+
+        function createOnlineRoom() {
+            cleanupOnlineSession();
+            isOnlineHost = true;
+            myRoomCode = generateRoomCode();
+            updateOnlineStatusUI('Membuat Ruang...', 'text-amber-300');
+
+            if (typeof Peer === 'undefined') {
+                activateLocalTabMultiplayer(myRoomCode, true);
+                return;
+            }
+
+            try {
+                peerInstance = new Peer('ROYALCHESS_' + myRoomCode);
+                peerInstance.on('open', () => {
+                    document.getElementById('myRoomCodeText').textContent = myRoomCode;
+                    document.getElementById('createdRoomBox').classList.remove('hidden');
+                    updateOnlineStatusUI('Menunggu Lawan...', 'text-amber-300');
+                    playSound('select');
+                });
+
+                peerInstance.on('connection', (conn) => {
+                    setupPeerConnectionHandlers(conn);
+                });
+
+                peerInstance.on('error', () => {
+                    if (peerInstance) {
+                        try { peerInstance.destroy(); } catch (e) {}
+                        peerInstance = null;
+                    }
+                    activateLocalTabMultiplayer(myRoomCode, true);
+                });
+            } catch (err) {
+                peerInstance = null;
+                activateLocalTabMultiplayer(myRoomCode, true);
+            }
+        }
+
+        function joinOnlineRoom() {
+            const rawCode = (document.getElementById('joinRoomInput').value || '').trim().toUpperCase();
+            if (!rawCode) return;
+
+            cleanupOnlineSession();
+            isOnlineHost = false;
+            myRoomCode = rawCode;
+            updateOnlineStatusUI('Menghubungkan...', 'text-sky-300');
+
+            if (typeof Peer === 'undefined') {
+                activateLocalTabMultiplayer(rawCode, false);
+                return;
+            }
+
+            try {
+                peerInstance = new Peer();
+                peerInstance.on('open', () => {
+                    const conn = peerInstance.connect('ROYALCHESS_' + rawCode, { reliable: true });
+                    setupPeerConnectionHandlers(conn);
+                });
+
+                peerInstance.on('error', () => {
+                    if (peerInstance) {
+                        try { peerInstance.destroy(); } catch (e) {}
+                        peerInstance = null;
+                    }
+                    activateLocalTabMultiplayer(rawCode, false);
+                });
+            } catch (err) {
+                peerInstance = null;
+                activateLocalTabMultiplayer(rawCode, false);
+            }
+        }
+
+        function sendOnlineMove(move, promoChoice = null) {
+            if (gameMode === 'online' && isOnlineReady()) {
+                sendOnlineRaw({
+                    type: 'MOVE',
+                    move: {
+                        fromR: move.fromR,
+                        fromC: move.fromC,
+                        toR: move.toR,
+                        toC: move.toC,
+                        special: move.special || null
+                    },
+                    promoChoice
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * LOGIKA ATURAN CATUR LENGKAP
+         * ============================================================================
+         */
+        function isInside(r, c) {
+            return r >= 0 && r < 8 && c >= 0 && c < 8;
+        }
+
+        function cloneBoard(b) {
+            return b.map(row => row.map(cell => cell ? { ...cell } : null));
+        }
+
+        function getPseudoLegalMoves(b, color, cr = castlingRights, ep = enPassantTarget) {
+            const moves = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = b[r][c];
+                    if (!p || p.color !== color) continue;
+                    const dir = color === COLORS.WHITE ? -1 : 1;
+                    const startRow = color === COLORS.WHITE ? 6 : 1;
+                    const promoRow = color === COLORS.WHITE ? 0 : 7;
+
+                    if (p.type === PIECE_TYPES.PAWN) {
+                        if (isInside(r + dir, c) && !b[r + dir][c]) {
+                            moves.push({ fromR: r, fromC: c, toR: r + dir, toC: c, special: (r + dir === promoRow) ? 'promotion' : null });
+                            if (r === startRow && !b[r + dir * 2][c]) {
+                                moves.push({ fromR: r, fromC: c, toR: r + dir * 2, toC: c, special: 'doublePawn' });
+                            }
+                        }
+                        for (const dc of [-1, 1]) {
+                            const nr = r + dir, nc = c + dc;
+                            if (!isInside(nr, nc)) continue;
+                            const target = b[nr][nc];
+                            if (target && target.color !== color) {
+                                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, special: (nr === promoRow) ? 'promotion' : null });
+                            } else if (ep && ep.r === nr && ep.c === nc) {
+                                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, special: 'enPassant' });
+                            }
+                        }
+                    } else if (p.type === PIECE_TYPES.KNIGHT) {
+                        for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                            const nr = r + dr, nc = c + dc;
+                            if (isInside(nr, nc) && (!b[nr][nc] || b[nr][nc].color !== color)) {
+                                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                            }
+                        }
+                    } else if (p.type === PIECE_TYPES.KING) {
+                        for (let dr = -1; dr <= 1; dr++) {
+                            for (let dc = -1; dc <= 1; dc++) {
+                                if (dr === 0 && dc === 0) continue;
+                                const nr = r + dr, nc = c + dc;
+                                if (isInside(nr, nc) && (!b[nr][nc] || b[nr][nc].color !== color)) {
+                                    moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                }
+                            }
+                        }
+                        if (cr && cr[color]) {
+                            const row = color === COLORS.WHITE ? 7 : 0;
+                            if (r === row && c === 4) {
+                                if (cr[color].k && !b[row][5] && !b[row][6] && b[row][7] && b[row][7].type === PIECE_TYPES.ROOK && b[row][7].color === color) {
+                                    moves.push({ fromR: r, fromC: c, toR: row, toC: 6, special: 'castleKing' });
+                                }
+                                if (cr[color].q && !b[row][3] && !b[row][2] && !b[row][1] && b[row][0] && b[row][0].type === PIECE_TYPES.ROOK && b[row][0].color === color) {
+                                    moves.push({ fromR: r, fromC: c, toR: row, toC: 2, special: 'castleQueen' });
+                                }
+                            }
+                        }
+                    } else {
+                        const dirs = p.type === PIECE_TYPES.ROOK ? [[-1,0],[1,0],[0,-1],[0,1]] : p.type === PIECE_TYPES.BISHOP ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+                        for (const [dr, dc] of dirs) {
+                            let nr = r + dr, nc = c + dc;
+                            while (isInside(nr, nc)) {
+                                if (!b[nr][nc]) {
+                                    moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                } else {
+                                    if (b[nr][nc].color !== color) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                                    break;
+                                }
+                                nr += dr; nc += dc;
+                            }
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function isSquareAttacked(b, r, c, attackerColor) {
+            const opp = attackerColor === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+            const moves = getPseudoLegalMoves(b, attackerColor, { [attackerColor]: { k: false, q: false }, [opp]: { k: false, q: false } }, null);
+            return moves.some(m => m.toR === r && m.toC === c);
+        }
+
+        function findKing(b, color) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c] && b[r][c].color === color && b[r][c].type === PIECE_TYPES.KING) return { r, c };
+                }
+            }
+            return null;
+        }
+
+        function isInCheck(b, color) {
+            const kingPos = findKing(b, color);
+            if (!kingPos) return false;
+            return isSquareAttacked(b, kingPos.r, kingPos.c, color === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE);
+        }
+
+        function applyMoveToBoard(b, move) {
+            const nb = cloneBoard(b);
+            const piece = nb[move.fromR][move.fromC];
+            if (!piece) return nb;
+            if (move.special === 'enPassant') nb[move.fromR][move.toC] = null;
+            if (move.special === 'castleKing') { nb[move.fromR][5] = nb[move.fromR][7]; nb[move.fromR][7] = null; }
+            else if (move.special === 'castleQueen') { nb[move.fromR][3] = nb[move.fromR][0]; nb[move.fromR][0] = null; }
+            nb[move.toR][move.toC] = piece;
+            nb[move.fromR][move.fromC] = null;
+            if (move.special === 'promotion') nb[move.toR][move.toC] = { type: PIECE_TYPES.QUEEN, color: piece.color };
+            return nb;
+        }
+
+        function getAllLegalMoves(b, color, cr = castlingRights, ep = enPassantTarget) {
+            const pseudo = getPseudoLegalMoves(b, color, cr, ep);
+            const opp = color === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+            return pseudo.filter(move => {
+                if (move.special === 'castleKing' || move.special === 'castleQueen') {
+                    if (isInCheck(b, color)) return false;
+                    const passCol = move.special === 'castleKing' ? 5 : 3;
+                    if (isSquareAttacked(b, move.fromR, passCol, opp)) return false;
+                }
+                return !isInCheck(applyMoveToBoard(b, move), color);
+            });
+        }
+
+        function spawnTrailEffect(x, y, trailId) {
+            if (!trailId || trailId === 'trail_none') return;
+            if (trailId === 'trail_gold') {
+                for (let k = 0; k < 2; k++) {
+                    trailParticles.push({
+                        style: 'star',
+                        x: x + (Math.random() - 0.5) * 14,
+                        y: y + (Math.random() - 0.5) * 14,
+                        vx: (Math.random() - 0.5) * 28,
+                        vy: (Math.random() - 0.5) * 28 - 10,
+                        size: 3 + Math.random() * 3.5,
+                        color: Math.random() > 0.4 ? '#fde047' : '#f59e0b',
+                        life: 1.0,
+                        decay: 1.9
+                    });
+                }
+            } else if (trailId === 'trail_fire') {
+                for (let k = 0; k < 3; k++) {
+                    const palette = ['#fef08a', '#fb923c', '#ef4444'];
+                    trailParticles.push({
+                        style: 'fire',
+                        x: x + (Math.random() - 0.5) * 16,
+                        y: y + (Math.random() - 0.5) * 10,
+                        vx: (Math.random() - 0.5) * 24,
+                        vy: -25 - Math.random() * 40,
+                        size: 4 + Math.random() * 5,
+                        color: palette[Math.floor(Math.random() * palette.length)],
+                        life: 1.0,
+                        decay: 2.3
+                    });
+                }
+            } else if (trailId === 'trail_ice') {
+                for (let k = 0; k < 2; k++) {
+                    trailParticles.push({
+                        style: 'diamond',
+                        x: x + (Math.random() - 0.5) * 18,
+                        y: y + (Math.random() - 0.5) * 18,
+                        vx: (Math.random() - 0.5) * 22,
+                        vy: 10 + Math.random() * 20,
+                        rot: Math.random() * Math.PI,
+                        vRot: (Math.random() - 0.5) * 5,
+                        size: 3.5 + Math.random() * 3.5,
+                        color: Math.random() > 0.35 ? '#7dd3fc' : '#e0f2fe',
+                        life: 1.0,
+                        decay: 1.6
+                    });
+                }
+            } else if (trailId === 'trail_rainbow') {
+                const hue = (performance.now() * 0.45 + Math.random() * 45) % 360;
+                for (let k = 0; k < 2; k++) {
+                    trailParticles.push({
+                        style: 'orb',
+                        x: x + (Math.random() - 0.5) * 14,
+                        y: y + (Math.random() - 0.5) * 14,
+                        vx: (Math.random() - 0.5) * 26,
+                        vy: (Math.random() - 0.5) * 26,
+                        size: 3.5 + Math.random() * 3.5,
+                        color: `hsl(${(hue + k * 55) % 360}, 95%, 62%)`,
+                        life: 1.0,
+                        decay: 1.8
+                    });
+                }
+            } else if (trailId === 'trail_shadow') {
+                for (let k = 0; k < 2; k++) {
+                    trailParticles.push({
+                        style: 'smoke',
+                        x: x + (Math.random() - 0.5) * 18,
+                        y: y + (Math.random() - 0.5) * 18,
+                        vx: (Math.random() - 0.5) * 20,
+                        vy: -12 - Math.random() * 18,
+                        size: 5 + Math.random() * 5,
+                        color: Math.random() > 0.4 ? '#9333ea' : '#3b0764',
+                        life: 1.0,
+                        decay: 1.7
+                    });
+                }
+            } else if (trailId === 'trail_sakura') {
+                for (let k = 0; k < 2; k++) {
+                    trailParticles.push({
+                        style: 'petal',
+                        x: x + (Math.random() - 0.5) * 18,
+                        y: y + (Math.random() - 0.5) * 14,
+                        vx: 14 + Math.random() * 24,
+                        vy: 12 + Math.random() * 22,
+                        rot: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 6,
+                        size: 4 + Math.random() * 3,
+                        color: Math.random() > 0.35 ? '#f9a8d4' : '#fbcfe8',
+                        life: 1.0,
+                        decay: 1.35
+                    });
+                }
+            }
+        }
+
+        function executeMove(move, promotionChoice = null, skipAnimation = false) {
+            const movingPiece = board[move.fromR][move.fromC];
+            if (!movingPiece) return;
+
+            if (move.special === 'promotion' && !promotionChoice) {
+                pendingPromotionMove = move;
+                showPromotionModal(movingPiece.color);
+                return;
+            }
+
+            if (gameMode === 'online' && movingPiece.color === playerColor) {
+                sendOnlineMove(move, promotionChoice);
+            }
+
+            hintSquare = null;
+
+            moveHistory.push({
+                board: cloneBoard(board),
+                turn,
+                castlingRights: JSON.parse(JSON.stringify(castlingRights)),
+                enPassantTarget: enPassantTarget ? { ...enPassantTarget } : null,
+                captured: { w: [...captured.w], b: [...captured.b] },
+                lastMove: lastMove ? { ...lastMove } : null
+            });
+
+            if (moveHistory.length === 1) {
+                triggerPortalAchievement('ach_chess_first_move');
+            }
+            if (move.special === 'castleKing' || move.special === 'castleQueen') {
+                triggerPortalAchievement('ach_chess_castle');
+            }
+            if (move.special === 'promotion') {
+                triggerPortalAchievement('ach_chess_promote');
+            }
+
+            let capturedPiece = board[move.toR][move.toC];
+            if (move.special === 'enPassant') {
+                capturedPiece = board[move.fromR][move.toC];
+                board[move.fromR][move.toC] = null;
+            }
+            if (capturedPiece) {
+                captured[movingPiece.color].push(capturedPiece.type);
+                const isUserCapture = (gameMode === 'pvp') || (movingPiece.color === playerColor);
+                if (isUserCapture) {
+                    const coinGain = capturedPiece.type === 'q' ? 25 : (capturedPiece.type === 'r' ? 15 : 10);
+                    addCoins(coinGain);
+                    matchScore += CAPTURE_POINT_VALUES[capturedPiece.type] || 15;
+                    updateMatchScoreUI();
+                    if (capturedPiece.type === 'q') {
+                        triggerPortalAchievement('ach_chess_queen_hunter');
+                    }
+                }
+                const targetScreen = boardToScreenCenter(move.toR, move.toC);
+                pulseRings.push({ x: targetScreen.x, y: targetScreen.y, radius: 6, maxRadius: boardMetrics.tileSize * 0.65, alpha: 0.9 });
+            }
+
+            if (move.special === 'castleKing') {
+                board[move.fromR][5] = board[move.fromR][7];
+                board[move.fromR][7] = null;
+            } else if (move.special === 'castleQueen') {
+                board[move.fromR][3] = board[move.fromR][0];
+                board[move.fromR][0] = null;
+            }
+
+            const finalPiece = (move.special === 'promotion')
+                ? { type: promotionChoice || PIECE_TYPES.QUEEN, color: movingPiece.color }
+                : movingPiece;
+
+            if (!skipAnimation) {
+                activeAnimation = {
+                    piece: finalPiece,
+                    fromR: move.fromR,
+                    fromC: move.fromC,
+                    toR: move.toR,
+                    toC: move.toC,
+                    progress: 0,
+                    duration: 0.24
+                };
+            } else {
+                activeAnimation = null;
+            }
+
+            board[move.toR][move.toC] = finalPiece;
+            board[move.fromR][move.fromC] = null;
+
+            if (movingPiece.type === PIECE_TYPES.KING) {
+                castlingRights[movingPiece.color].k = false;
+                castlingRights[movingPiece.color].q = false;
+            }
+            if (movingPiece.type === PIECE_TYPES.ROOK) {
+                if (move.fromC === 0) castlingRights[movingPiece.color].q = false;
+                if (move.fromC === 7) castlingRights[movingPiece.color].k = false;
+            }
+            if (capturedPiece && capturedPiece.type === PIECE_TYPES.ROOK) {
+                const opp = movingPiece.color === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+                if (move.toC === 0) castlingRights[opp].q = false;
+                if (move.toC === 7) castlingRights[opp].k = false;
+            }
+
+            enPassantTarget = (move.special === 'doublePawn')
+                ? { r: (move.fromR + move.toR) / 2, c: move.fromC }
+                : null;
+
+            lastMove = { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC };
+            selectedSquare = null;
+            validMoves = [];
+            turn = (turn === COLORS.WHITE) ? COLORS.BLACK : COLORS.WHITE;
+
+            matchScore += 5;
+            updateMatchScoreUI();
+            syncProgressToPortal();
+
+            const inCheckNow = isInCheck(board, turn);
+            const nextLegalMoves = getAllLegalMoves(board, turn);
+
+            if (nextLegalMoves.length === 0) {
+                gameOver = true;
+                playSound('gameover');
+                if (inCheckNow) {
+                    const winnerColor = turn === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+                    const winnerName = winnerColor === COLORS.WHITE ? 'Putih' : 'Hitam';
+                    const aiCfg = AI_LEVELS[aiDifficultyIndex] || AI_LEVELS[2];
+                    let rewardText = '+25 Koin Partisipasi';
+                    const userWon = (gameMode === 'pvp') || (winnerColor === playerColor);
+                    if (userWon) {
+                        const winCoins = gameMode === 'ai' ? aiCfg.reward : 120;
+                        addCoins(winCoins);
+                        matchScore += 250;
+                        updateMatchScoreUI();
+                        syncProgressToPortal();
+                        triggerPortalAchievement('ach_chess_checkmate');
+                        if (gameMode === 'ai' && (aiCfg.id === 'hard' || aiCfg.id === 'pro')) {
+                            triggerPortalAchievement('ach_chess_pro_win');
+                        }
+                        rewardText = `+${winCoins} Koin Kemenangan!`;
+                    } else {
+                        addCoins(25);
+                    }
+                    showGameOverModal('🏆', 'Skakmat!', `${winnerName} memenangkan permainan!`, rewardText);
+                } else {
+                    addCoins(25);
+                    matchScore += 75;
+                    updateMatchScoreUI();
+                    syncProgressToPortal();
+                    showGameOverModal('🤝', 'Seri (Stalemate)', 'Tidak ada langkah legal tersisa.', '+25 Koin Seri');
+                }
+            } else {
+                playSound(inCheckNow ? 'check' : (capturedPiece ? 'capture' : 'move'));
+            }
+
+            updateUI();
+
+            if (!gameOver && gameMode === 'ai' && turn !== playerColor) {
+                triggerAIMove();
+            }
+        }
+
+        function triggerAIMove(isHint = false) {
+            const aiCfg = AI_LEVELS[aiDifficultyIndex] || AI_LEVELS[2];
+            const aiSide = playerColor === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+            if (!isHint) {
+                aiThinking = true;
+                updateUI();
+            }
+            if (aiWorker) {
+                setTimeout(() => {
+                    aiWorker.postMessage({
+                        board,
+                        aiColor: isHint ? turn : aiSide,
+                        castlingRights,
+                        enPassantTarget,
+                        isHint,
+                        depth: isHint ? 3 : aiCfg.depth,
+                        randomness: isHint ? 0 : aiCfg.randomness
+                    });
+                }, isHint ? 10 : 120);
+            } else {
+                setTimeout(() => {
+                    const moves = getAllLegalMoves(board, isHint ? turn : aiSide);
+                    const pick = moves[0];
+                    if (isHint && pick) {
+                        hintSquare = { r: pick.toR, c: pick.toC, fromR: pick.fromR, fromC: pick.fromC };
+                    } else if (pick) {
+                        aiThinking = false;
+                        executeMove(pick, 'q');
+                    }
+                }, 150);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * KONTROL UI & MODAL TOKO ITEM
+         * ============================================================================
+         */
+        function updateUI() {
+            const statusEl = document.getElementById('statusText');
+            const indicatorEl = document.getElementById('turnIndicator');
+            const checkBadge = document.getElementById('checkBadge');
+            const playerBadge = document.getElementById('playerSideBadge');
+
+            if (gameMode === 'online') {
+                playerBadge.textContent = isOnlineReady()
+                    ? `Anda: ${playerColor === COLORS.WHITE ? 'Putih ♔' : 'Hitam ♚'} (Online)`
+                    : 'Menunggu Koneksi Ruang...';
+            } else if (gameMode === 'ai') {
+                playerBadge.textContent = `Anda: ${playerColor === COLORS.WHITE ? 'Putih ♔' : 'Hitam ♚'} vs Bot`;
+            } else {
+                playerBadge.textContent = 'Mode 2 Pemain Lokal';
+            }
+
+            if (gameOver) {
+                statusEl.textContent = 'Permainan Selesai';
+            } else if (gameMode === 'online' && !isOnlineReady()) {
+                statusEl.textContent = 'Buat / Gabung Ruang Dulu';
+            } else if (aiThinking) {
+                statusEl.textContent = 'Bot AI Sedang Berpikir...';
+            } else {
+                statusEl.textContent = turn === COLORS.WHITE ? 'Giliran Putih' : 'Giliran Hitam';
+            }
+
+            if (turn === COLORS.WHITE) {
+                indicatorEl.className = 'w-4 h-4 rounded-full bg-amber-100 border-2 border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.7)] shrink-0';
+            } else {
+                indicatorEl.className = 'w-4 h-4 rounded-full bg-slate-900 border-2 border-indigo-400 shadow-[0_0_10px_rgba(129,140,248,0.7)] shrink-0';
+            }
+
+            if (!gameOver && isInCheck(board, turn)) {
+                checkBadge.classList.remove('hidden');
+            } else {
+                checkBadge.classList.add('hidden');
+            }
+
+            document.getElementById('capturedByWhite').innerHTML = captured.w.map(t => `<span class="text-slate-300 drop-shadow">${UNICODE_PIECES.b[t]}</span>`).join('');
+            document.getElementById('capturedByBlack').innerHTML = captured.b.map(t => `<span class="text-amber-200 drop-shadow">${UNICODE_PIECES.w[t]}</span>`).join('');
+        }
+
+        function showPromotionModal(color) {
+            const modal = document.getElementById('promotionModal');
+            const container = document.getElementById('promotionChoices');
+            const choices = [PIECE_TYPES.QUEEN, PIECE_TYPES.ROOK, PIECE_TYPES.BISHOP, PIECE_TYPES.KNIGHT];
+            container.innerHTML = choices.map(type => `
+                <button onclick="confirmPromotion('${type}')" class="btn-3d bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-4xl py-3 rounded-2xl border border-slate-600 transition">
+                    ${UNICODE_PIECES[color][type]}
+                </button>
+            `).join('');
+            modal.classList.remove('hidden');
+        }
+
+        function confirmPromotion(type) {
+            document.getElementById('promotionModal').classList.add('hidden');
+            if (pendingPromotionMove) {
+                const m = pendingPromotionMove;
+                pendingPromotionMove = null;
+                executeMove(m, type);
+            }
+        }
+
+        function showGameOverModal(icon, title, subtitle, rewardText) {
+            document.getElementById('gameOverIcon').textContent = icon;
+            document.getElementById('gameOverTitle').textContent = title;
+            document.getElementById('gameOverSubtitle').textContent = subtitle;
+            document.getElementById('gameOverReward').textContent = rewardText || '';
+            document.getElementById('gameOverModal').classList.remove('hidden');
+        }
+
+        function closeGameOverModal() {
+            document.getElementById('gameOverModal').classList.add('hidden');
+        }
+
+        function openShopModal() {
+            updateCoinUI();
+            const subEl = document.getElementById('shopSubtitleText');
+            if (subEl) {
+                subEl.textContent = portalUser
+                    ? `Terhubung dengan Dompet Portal (${portalUser.name} • Rp ${Number(portalUser.balance || 0).toLocaleString('id-ID')})`
+                    : 'Kumpulkan koin dari memakan bidak & menang untuk membuka skin papan, bidak, dan efek jejak!';
+            }
+            renderShopItems();
+            document.getElementById('shopModal').classList.remove('hidden');
+        }
+
+        function closeShopModal() {
+            document.getElementById('shopModal').classList.add('hidden');
+        }
+
+        function switchShopTab(tab) {
+            activeShopTab = tab;
+            ['boards', 'pieces', 'effects'].forEach(t => {
+                const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+                if (t === tab) {
+                    btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 transition shadow';
+                } else {
+                    btn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                }
+            });
+            renderShopItems();
+        }
+
+        function renderShopItems() {
+            const grid = document.getElementById('shopItemsGrid');
+            const items = SHOP_CATALOG[activeShopTab] || [];
+
+            grid.innerHTML = items.map(item => {
+                const isConsumable = item.type === 'consumable';
+                const isUnlocked = !isConsumable && shopData.unlocked.includes(item.id);
+                const isEquipped =
+                    (activeShopTab === 'boards' && shopData.equipped.board === item.id) ||
+                    (activeShopTab === 'pieces' && shopData.equipped.pieces === item.id) ||
+                    (activeShopTab === 'effects' && shopData.equipped.trail === item.id);
+
+                let previewHtml = '';
+                if (activeShopTab === 'boards') {
+                    const extraBadge = item.style === 'jelly'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300 text-[10px] font-bold">Jelly</span>'
+                        : item.style === 'pixel'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">Pixel</span>'
+                        : '';
+                    previewHtml = `
+                        <div class="flex items-center gap-2">
+                            ${extraBadge}
+                            <div class="grid grid-cols-2 w-14 h-14 rounded-xl overflow-hidden border-2 shadow-inner shrink-0" style="border-color: ${item.accent}">
+                                <div style="background:${item.light}"></div>
+                                <div style="background:${item.dark}"></div>
+                                <div style="background:${item.dark}"></div>
+                                <div style="background:${item.light}"></div>
+                            </div>
+                        </div>`;
+                } else if (activeShopTab === 'pieces') {
+                    const styleTag = item.style === 'jelly' ? '🍮' : item.style === 'pixel' ? '👾' : '';
+                    previewHtml = `
+                        <div class="flex items-center gap-1.5 text-3xl px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700">
+                            <span style="color:${item.wFill}; text-shadow: 0 0 3px ${item.wStroke}">♘</span>
+                            <span style="color:${item.bFill}; text-shadow: 0 0 3px ${item.bStroke}">♛</span>
+                            ${styleTag ? `<span class="text-sm">${styleTag}</span>` : ''}
+                        </div>`;
+                } else {
+                    previewHtml = `<div class="text-3xl px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700">${item.icon}</div>`;
+                }
+
+                const usePortalWallet = Boolean(portalUser && item.price > 0);
+                const portalRp = portalPriceMap[item.id] || (SHOP_ITEMS.find(si => si.id === item.id)?.price) || (item.price * 100);
+                const canAfford = usePortalWallet
+                    ? Number(portalUser.balance || 0) >= portalRp
+                    : shopData.coins >= item.price;
+
+                let actionBtn = '';
+                if (isEquipped) {
+                    actionBtn = `<span class="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">✓ Dipakai</span>`;
+                } else if (isUnlocked) {
+                    actionBtn = `<button onclick="equipShopItem('${activeShopTab}', '${item.id}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow">Pakai</button>`;
+                } else {
+                    const priceLabel = usePortalWallet ? `💳 Rp ${portalRp.toLocaleString('id-ID')}` : `🪙 ${item.price}`;
+                    actionBtn = `
+                        <button onclick="buyShopItem('${activeShopTab}', '${item.id}')" ${!canAfford ? 'disabled' : ''}
+                            class="px-4 py-2 rounded-xl text-xs font-extrabold transition shadow ${canAfford ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+                            ${isConsumable ? 'Gunakan' : 'Beli'} (${priceLabel})
+                        </button>`;
+                }
+
+                return `
+                    <div class="bg-slate-900/95 border ${isEquipped ? 'border-amber-400/70' : 'border-slate-700/80'} rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 hover:border-slate-500 transition shadow-lg">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-sm sm:text-base text-slate-100 leading-snug">${item.name}</h3>
+                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">${item.desc}</p>
+                            </div>
+                            ${previewHtml}
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+                            <span class="text-xs font-semibold text-slate-400">${isConsumable ? 'Item Sekali Pakai' : (isUnlocked ? 'Koleksi Dimiliki' : 'Terkunci')}</span>
+                            ${actionBtn}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function grantPurchasedItemEffect(category, item) {
+            if (item.id === 'consumable_hint') {
+                closeShopModal();
+                if (!gameOver) {
+                    triggerAIMove(true);
+                }
+                showGameToast('Petunjuk AI disorot di papan!', '💡');
+                return;
+            }
+            if (item.id === 'consumable_undo') {
+                shopData.undoCharges = (shopData.undoCharges || 0) + 1;
+                saveShopData();
+                renderShopItems();
+                showGameToast(`Stok Undo bertambah menjadi ${shopData.undoCharges}x!`, '↩️');
+                return;
+            }
+            if (!shopData.unlocked.includes(item.id)) {
+                shopData.unlocked.push(item.id);
+            }
+            equipShopItem(category, item.id);
+        }
+
+        function buyShopItem(category, itemId) {
+            const item = SHOP_CATALOG[category].find(i => i.id === itemId);
+            if (!item) return;
+
+            if (portalUser && item.price > 0) {
+                const portalRp = portalPriceMap[item.id] || (SHOP_ITEMS.find(si => si.id === item.id)?.price) || (item.price * 100);
+                pendingPortalShopItem = { category, itemId };
+                try {
+                    window.parent.postMessage({
+                        type: 'GZ_BUY_ITEM',
+                        item: { id: item.id, name: item.name, price: portalRp }
+                    }, '*');
+                } catch (e) {}
+                return;
+            }
+
+            if (shopData.coins < item.price) return;
+
+            shopData.coins -= item.price;
+            playSound('buy');
+            grantPurchasedItemEffect(category, item);
+            triggerPortalAchievement('ach_chess_collector');
+            saveShopData();
+        }
+
+        function equipShopItem(category, itemId) {
+            if (category === 'boards') shopData.equipped.board = itemId;
+            else if (category === 'pieces') shopData.equipped.pieces = itemId;
+            else if (category === 'effects') shopData.equipped.trail = itemId;
+            saveShopData();
+            playSound('select');
+            renderShopItems();
+        }
+
+        function undoMove() {
+            if (aiThinking || gameOver || moveHistory.length === 0) return;
+            if (gameMode === 'online') {
+                showGameToast('Undo tidak tersedia saat pertandingan Online Multiplayer.', '🌐');
+                return;
+            }
+
+            if ((shopData.undoCharges || 0) <= 0) {
+                showGameToast('Stok Undo habis! Beli Kupon Undo di Toko Item.', '🛒');
+                openShopModal();
+                switchShopTab('effects');
+                return;
+            }
+
+            shopData.undoCharges -= 1;
+            saveShopData();
+
+            const stepsBack = (gameMode === 'ai' && moveHistory.length >= 2) ? 2 : 1;
+            let prevState = null;
+            for (let i = 0; i < stepsBack; i++) {
+                if (moveHistory.length > 0) prevState = moveHistory.pop();
+            }
+            if (prevState) {
+                board = prevState.board;
+                turn = prevState.turn;
+                castlingRights = prevState.castlingRights;
+                enPassantTarget = prevState.enPassantTarget;
+                captured = prevState.captured;
+                lastMove = prevState.lastMove;
+                selectedSquare = null;
+                validMoves = [];
+                hintSquare = null;
+                activeAnimation = null;
+                playSound('select');
+                updateUI();
+            }
+        }
+
+        function toggleGameMode() {
+            if (gameMode === 'ai') {
+                gameMode = 'pvp';
+            } else if (gameMode === 'pvp') {
+                gameMode = 'online';
+            } else {
+                gameMode = 'ai';
+            }
+
+            const btn = document.getElementById('modeBtn');
+            const diffBtn = document.getElementById('difficultyBtn');
+            const onlinePanel = document.getElementById('onlineMultiplayerPanel');
+
+            if (gameMode === 'ai') {
+                cleanupOnlineSession();
+                onlinePanel.classList.add('hidden');
+                btn.innerHTML = '<span>🤖</span><span>Vs AI</span>';
+                diffBtn.classList.remove('opacity-40', 'pointer-events-none');
+                resetGame(false);
+            } else if (gameMode === 'pvp') {
+                cleanupOnlineSession();
+                onlinePanel.classList.add('hidden');
+                btn.innerHTML = '<span>👥</span><span>2 Pemain</span>';
+                diffBtn.classList.add('opacity-40', 'pointer-events-none');
+                resetGame(false);
+            } else {
+                onlinePanel.classList.remove('hidden');
+                btn.innerHTML = '<span>🌐</span><span>Online</span>';
+                diffBtn.classList.add('opacity-40', 'pointer-events-none');
+                setupFreshBoardState();
+                playSound('select');
+            }
+        }
+
+        function cycleAIDifficulty() {
+            if (gameMode !== 'ai') return;
+            aiDifficultyIndex = (aiDifficultyIndex + 1) % AI_LEVELS.length;
+            const cfg = AI_LEVELS[aiDifficultyIndex];
+            const btn = document.getElementById('difficultyBtn');
+            btn.innerHTML = `<span>${cfg.icon}</span> ${cfg.label}`;
+            playSound('select');
+        }
+
+        function rotateView() {
+            targetRotation += 1;
+            playSound('select');
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('soundBtn');
+            btn.innerHTML = soundEnabled ? '<span>🔊</span> Suara: Aktif' : '<span>🔇</span> Suara: Mati';
+        }
+
+        /**
+         * ============================================================================
+         * RENDERING 2D PAPAN CATUR & BIDAK
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            const container = document.getElementById('canvasContainer');
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = container.clientWidth * dpr;
+            canvas.height = container.clientHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const padding = Math.min(w, h) * 0.03;
+            const available = Math.min(w - padding * 2, h - padding * 2);
+            const boardSize = Math.max(240, available);
+            const tileSize = boardSize / 8;
+            const startX = (w - boardSize) / 2;
+            const startY = (h - boardSize) / 2;
+
+            boardMetrics = { startX, startY, tileSize, boardSize, width: w, height: h };
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => resizeCanvas()).observe(document.getElementById('canvasContainer'));
+        }
+
+        function logicalToDisplayGrid(r, c, rotAngle) {
+            const cx = c - 3.5;
+            const cy = r - 3.5;
+            const cos = Math.cos(rotAngle);
+            const sin = Math.sin(rotAngle);
+            const rx = cx * cos - cy * sin + 3.5;
+            const ry = cx * sin + cy * cos + 3.5;
+            return { col: rx, row: ry };
+        }
+
+        function boardToScreenCenter(r, c) {
+            const rotAngle = currentRotation * (Math.PI / 2);
+            const pos = logicalToDisplayGrid(r, c, rotAngle);
+            return {
+                x: boardMetrics.startX + (pos.col + 0.5) * boardMetrics.tileSize,
+                y: boardMetrics.startY + (pos.row + 0.5) * boardMetrics.tileSize
+            };
+        }
+
+        function screenToBoard(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = (boardMetrics.width || rect.width) / (rect.width || 1);
+            const scaleY = (boardMetrics.height || rect.height) / (rect.height || 1);
+            const sx = (clientX - rect.left) * scaleX;
+            const sy = (clientY - rect.top) * scaleY;
+
+            const dispCol = (sx - boardMetrics.startX) / boardMetrics.tileSize;
+            const dispRow = (sy - boardMetrics.startY) / boardMetrics.tileSize;
+            if (dispCol < 0 || dispCol >= 8 || dispRow < 0 || dispRow >= 8) return null;
+
+            const rotSteps = ((Math.round(currentRotation) % 4) + 4) % 4;
+            const gx = dispCol - 3.5;
+            const gy = dispRow - 3.5;
+            let lx = gx, ly = gy;
+            if (rotSteps === 1) { lx = gy; ly = -gx; }
+            else if (rotSteps === 2) { lx = -gx; ly = -gy; }
+            else if (rotSteps === 3) { lx = -gy; ly = gx; }
+
+            const r = Math.floor(ly + 3.5);
+            const c = Math.floor(lx + 3.5);
+            if (isInside(r, c)) return { r, c };
+            return null;
+        }
+
+        function findNearestLegalDropTarget(clientX, clientY) {
+            const exact = screenToBoard(clientX, clientY);
+            if (exact) {
+                const directMatch = validMoves.find(m => m.toR === exact.r && m.toC === exact.c);
+                if (directMatch) return directMatch;
+            }
+            if (!validMoves.length) return null;
+
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = (boardMetrics.width || rect.width) / (rect.width || 1);
+            const scaleY = (boardMetrics.height || rect.height) / (rect.height || 1);
+            const sx = (clientX - rect.left) * scaleX;
+            const sy = (clientY - rect.top) * scaleY;
+
+            let bestMove = null;
+            let bestDist = boardMetrics.tileSize * 0.62;
+            for (const m of validMoves) {
+                const center = boardToScreenCenter(m.toR, m.toC);
+                const d = Math.hypot(sx - center.x, sy - center.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestMove = m;
+                }
+            }
+            return bestMove;
+        }
+
+        function draw2DFrame(boardTheme) {
+            const { startX, startY, boardSize, tileSize } = boardMetrics;
+            const framePad = Math.max(10, tileSize * 0.24);
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+            ctx.shadowBlur = 32;
+            ctx.shadowOffsetY = 14;
+            ctx.fillStyle = boardTheme.frame;
+            ctx.beginPath();
+            ctx.roundRect(startX - framePad, startY - framePad, boardSize + framePad * 2, boardSize + framePad * 2, 16);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.strokeStyle = boardTheme.accent;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(startX - 2, startY - 2, boardSize + 4, boardSize + 4, 6);
+            ctx.stroke();
+        }
+
+        function draw2DTile(r, c, boardTheme, rotAngle) {
+            const { startX, startY, tileSize } = boardMetrics;
+            const pos = logicalToDisplayGrid(r, c, rotAngle);
+            const x = startX + pos.col * tileSize;
+            const y = startY + pos.row * tileSize;
+
+            const isLight = (r + c) % 2 === 0;
+            ctx.fillStyle = isLight ? boardTheme.light : boardTheme.dark;
+            ctx.fillRect(x, y, tileSize + 0.5, tileSize + 0.5);
+
+            if (boardTheme.style === 'jelly') {
+                const pad = tileSize * 0.08;
+                const innerSize = tileSize - pad * 2;
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(x + pad, y + pad, innerSize, innerSize, tileSize * 0.22);
+                const grad = ctx.createLinearGradient(x, y, x, y + tileSize);
+                grad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+                grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.05)');
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.restore();
+            } else if (boardTheme.style === 'pixel') {
+                const px = Math.max(2, Math.floor(tileSize * 0.06));
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+                ctx.fillRect(x, y, tileSize, px);
+                ctx.fillRect(x, y, px, tileSize);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+                ctx.fillRect(x, y + tileSize - px, tileSize, px);
+                ctx.fillRect(x + tileSize - px, y, px, tileSize);
+            }
+
+            if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) {
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+                ctx.fillRect(x, y, tileSize, tileSize);
+            }
+
+            if (hintSquare && ((hintSquare.r === r && hintSquare.c === c) || (hintSquare.fromR === r && hintSquare.fromC === c))) {
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+                ctx.fillRect(x, y, tileSize, tileSize);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+            }
+
+            if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.44)';
+                ctx.fillRect(x, y, tileSize, tileSize);
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(x + 1.5, y + 1.5, tileSize - 3, tileSize - 3);
+            }
+
+            if (hoverSquare && hoverSquare.r === r && hoverSquare.c === c && !selectedSquare) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+                ctx.fillRect(x, y, tileSize, tileSize);
+            }
+
+            const piece = board[r][c];
+            if (piece && piece.type === PIECE_TYPES.KING && isInCheck(board, piece.color)) {
+                const radGrad = ctx.createRadialGradient(x + tileSize / 2, y + tileSize / 2, 4, x + tileSize / 2, y + tileSize / 2, tileSize * 0.55);
+                radGrad.addColorStop(0, 'rgba(239, 68, 68, 0.85)');
+                radGrad.addColorStop(1, 'rgba(239, 68, 68, 0.15)');
+                ctx.fillStyle = radGrad;
+                ctx.fillRect(x, y, tileSize, tileSize);
+            }
+
+            const isValidTarget = validMoves.some(m => m.toR === r && m.toC === c);
+            if (isValidTarget) {
+                const cx = x + tileSize / 2;
+                const cy = y + tileSize / 2;
+                const hasTargetPiece = board[r][c] !== null || validMoves.some(m => m.toR === r && m.toC === c && m.special === 'enPassant');
+                if (hasTargetPiece) {
+                    ctx.strokeStyle = 'rgba(244, 63, 94, 0.88)';
+                    ctx.lineWidth = Math.max(3, tileSize * 0.07);
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, tileSize * 0.36, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.82)';
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, tileSize * 0.14, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawBoardCoordinates(boardTheme) {
+            const { startX, startY, tileSize, boardSize } = boardMetrics;
+            const rotSteps = ((Math.round(currentRotation) % 4) + 4) % 4;
+            const files = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+            const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+            ctx.save();
+            ctx.fillStyle = boardTheme.accent;
+            ctx.font = `700 ${Math.max(9, Math.floor(tileSize * 0.18))}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            for (let i = 0; i < 8; i++) {
+                const fileIdx = rotSteps === 2 ? 7 - i : i;
+                const rankIdx = rotSteps === 2 ? 7 - i : i;
+                ctx.fillText(files[fileIdx], startX + (i + 0.5) * tileSize, startY + boardSize + Math.max(8, tileSize * 0.13));
+                ctx.fillText(ranks[rankIdx], startX - Math.max(8, tileSize * 0.13), startY + (i + 0.5) * tileSize);
+            }
+            ctx.restore();
+        }
+
+        function draw2DPiece(cx, cy, piece, pieceTheme, scale = 1.0) {
+            const isWhite = piece.color === COLORS.WHITE;
+            const fillCol = isWhite ? pieceTheme.wFill : pieceTheme.bFill;
+            const strokeCol = isWhite ? pieceTheme.wStroke : pieceTheme.bStroke;
+            const tileSize = boardMetrics.tileSize;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
+
+            if (pieceTheme.style === 'pixel') {
+                const sprite = PIXEL_ART_SPRITES[piece.type] || PIXEL_ART_SPRITES.p;
+                const gridDim = 12;
+                const pxSize = Math.max(2, Math.floor((tileSize * 0.78) / gridDim));
+                const halfSpan = (gridDim * pxSize) / 2;
+
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.fillRect(-halfSpan + pxSize, halfSpan - pxSize * 0.5, gridDim * pxSize, pxSize * 1.5);
+
+                for (let row = 0; row < gridDim; row++) {
+                    for (let col = 0; col < gridDim; col++) {
+                        if (sprite[row][col] === 'X') {
+                            const px = -halfSpan + col * pxSize;
+                            const py = -halfSpan + row * pxSize;
+                            ctx.fillStyle = strokeCol;
+                            ctx.fillRect(px - 1, py - 1, pxSize + 2, pxSize + 2);
+                        }
+                    }
+                }
+                for (let row = 0; row < gridDim; row++) {
+                    for (let col = 0; col < gridDim; col++) {
+                        if (sprite[row][col] === 'X') {
+                            const px = -halfSpan + col * pxSize;
+                            const py = -halfSpan + row * pxSize;
+                            ctx.fillStyle = fillCol;
+                            ctx.fillRect(px, py, pxSize, pxSize);
+                        }
+                    }
+                }
+                ctx.restore();
+                return;
+            }
+
+            if (pieceTheme.style === 'jelly') {
+                const radius = tileSize * 0.36;
+                ctx.save();
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 4;
+                ctx.fillStyle = fillCol;
+                ctx.beginPath();
+                ctx.ellipse(0, 2, radius, radius * 0.92, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.strokeStyle = strokeCol;
+                ctx.lineWidth = Math.max(2.2, tileSize * 0.045);
+                ctx.beginPath();
+                ctx.ellipse(0, 2, radius, radius * 0.92, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.beginPath();
+                ctx.ellipse(-radius * 0.32, -radius * 0.34, radius * 0.26, radius * 0.14, -0.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                const fontSize = Math.floor(tileSize * 0.54);
+                ctx.font = `700 ${fontSize}px "Segoe UI Symbol", "Apple Color Emoji", serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = strokeCol;
+                ctx.fillText(UNICODE_PIECES[piece.color][piece.type], 0, 1);
+
+                ctx.fillStyle = isWhite ? '#334155' : '#fef08a';
+                ctx.beginPath();
+                ctx.arc(-radius * 0.25, radius * 0.42, 1.8, 0, Math.PI * 2);
+                ctx.arc(radius * 0.25, radius * 0.42, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+                return;
+            }
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
+            ctx.shadowBlur = 7;
+            ctx.shadowOffsetY = 4;
+            ctx.fillStyle = isWhite ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.28)';
+            ctx.beginPath();
+            ctx.arc(0, 2, tileSize * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            const fontSize = Math.floor(tileSize * 0.72);
+            ctx.font = `400 ${fontSize}px "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const glyph = UNICODE_PIECES[piece.color][piece.type];
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = Math.max(2, tileSize * 0.042);
+            ctx.strokeStyle = strokeCol;
+            ctx.strokeText(glyph, 0, 2);
+
+            ctx.fillStyle = fillCol;
+            ctx.fillText(glyph, 0, 2);
+
+            ctx.restore();
+        }
+
+        function updateAndDrawParticles(dt) {
+            for (let i = pulseRings.length - 1; i >= 0; i--) {
+                const ring = pulseRings[i];
+                ring.radius += dt * 110;
+                ring.alpha -= dt * 2.2;
+                if (ring.alpha <= 0 || ring.radius >= ring.maxRadius) {
+                    pulseRings.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(251, 191, 36, ${ring.alpha})`;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            for (let i = trailParticles.length - 1; i >= 0; i--) {
+                const pt = trailParticles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                if (typeof pt.rot === 'number') pt.rot += (pt.vRot || 0) * dt;
+                pt.life -= dt * (pt.decay || 1.8);
+                if (pt.life <= 0) {
+                    trailParticles.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, pt.life);
+                    ctx.fillStyle = pt.color;
+
+                    if (pt.style === 'diamond') {
+                        ctx.translate(pt.x, pt.y);
+                        ctx.rotate(pt.rot || 0);
+                        const s = pt.size * pt.life;
+                        ctx.beginPath();
+                        ctx.moveTo(0, -s * 1.4);
+                        ctx.lineTo(s, 0);
+                        ctx.lineTo(0, s * 1.4);
+                        ctx.lineTo(-s, 0);
+                        ctx.closePath();
+                        ctx.fill();
+                    } else if (pt.style === 'petal') {
+                        ctx.translate(pt.x, pt.y);
+                        ctx.rotate(pt.rot || 0);
+                        const s = pt.size;
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, s * 1.35, s * 0.7, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (pt.style === 'fire') {
+                        const s = pt.size * (0.4 + pt.life * 0.7);
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, s, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (pt.style === 'smoke') {
+                        const s = pt.size * (1.5 - pt.life * 0.5);
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, s, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (pt.style === 'orb') {
+                        const s = pt.size * pt.life;
+                        ctx.shadowColor = pt.color;
+                        ctx.shadowBlur = 8;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, s, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        const s = pt.size * pt.life;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, s, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+            }
+        }
+
+        let lastFrameTime = performance.now();
+
+        function renderLoop(now) {
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = now;
+
+            const rotDiff = targetRotation - currentRotation;
+            if (Math.abs(rotDiff) > 0.001) {
+                currentRotation += rotDiff * Math.min(1, dt * 12);
+            } else {
+                currentRotation = targetRotation;
+            }
+
+            const targetScale = selectedSquare ? 1.09 : 1.0;
+            selectionScale += (targetScale - selectionScale) * Math.min(1, dt * 15);
+
+            ctx.clearRect(0, 0, boardMetrics.width, boardMetrics.height);
+
+            const boardTheme = getActiveBoardTheme();
+            const pieceTheme = getActivePieceTheme();
+            const rotAngle = currentRotation * (Math.PI / 2);
+
+            draw2DFrame(boardTheme);
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    draw2DTile(r, c, boardTheme, rotAngle);
+                }
+            }
+
+            drawBoardCoordinates(boardTheme);
+            updateAndDrawParticles(dt);
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (!p) continue;
+                    if (activeAnimation && activeAnimation.toR === r && activeAnimation.toC === c) continue;
+                    if (draggingState && draggingState.hasDragged && draggingState.r === r && draggingState.c === c) continue;
+
+                    const center = boardToScreenCenter(r, c);
+                    const isSelected = selectedSquare && selectedSquare.r === r && selectedSquare.c === c;
+                    draw2DPiece(center.x, center.y, p, pieceTheme, isSelected ? selectionScale : 1.0);
+                }
+            }
+
+            if (activeAnimation) {
+                activeAnimation.progress += dt / activeAnimation.duration;
+                if (activeAnimation.progress >= 1) {
+                    activeAnimation = null;
+                } else {
+                    const t = activeAnimation.progress;
+                    const ease = 1 - Math.pow(1 - t, 3);
+                    const startPos = boardToScreenCenter(activeAnimation.fromR, activeAnimation.fromC);
+                    const endPos = boardToScreenCenter(activeAnimation.toR, activeAnimation.toC);
+                    const curX = startPos.x + (endPos.x - startPos.x) * ease;
+                    const curY = startPos.y + (endPos.y - startPos.y) * ease;
+
+                    spawnTrailEffect(curX, curY, shopData.equipped.trail);
+                    const hopScale = 1 + Math.sin(t * Math.PI) * 0.16;
+                    draw2DPiece(curX, curY, activeAnimation.piece, pieceTheme, hopScale);
+                }
+            }
+
+            if (draggingState && draggingState.hasDragged) {
+                spawnTrailEffect(draggingState.x, draggingState.y, shopData.equipped.trail);
+                draw2DPiece(draggingState.x, draggingState.y, draggingState.piece, pieceTheme, 1.18);
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        /**
+         * ============================================================================
+         * INTERAKSI KLIK & GESER (DRAG & DROP) SENTUH MAUPUN MOUSE
+         * ============================================================================
+         */
+        function handlePointerDown(clientX, clientY, isTouch = false) {
+            if (gameOver || aiThinking || isCoinTossing) return;
+            if (gameMode === 'ai' && turn !== playerColor) return;
+            if (gameMode === 'online') {
+                if (!isOnlineReady() || turn !== playerColor) return;
+            }
+
+            const sq = screenToBoard(clientX, clientY);
+            if (!sq) {
+                selectedSquare = null;
+                validMoves = [];
+                draggingState = null;
+                return;
+            }
+
+            if (selectedSquare) {
+                const moveMatch = validMoves.find(m => m.toR === sq.r && m.toC === sq.c);
+                if (moveMatch) {
+                    draggingState = null;
+                    executeMove(moveMatch);
+                    return;
+                }
+            }
+
+            const clickedPiece = board[sq.r][sq.c];
+            if (clickedPiece && clickedPiece.color === turn) {
+                selectedSquare = sq;
+                validMoves = getAllLegalMoves(board, turn).filter(m => m.fromR === sq.r && m.fromC === sq.c);
+                playSound('select');
+
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = (boardMetrics.width || rect.width) / (rect.width || 1);
+                const scaleY = (boardMetrics.height || rect.height) / (rect.height || 1);
+                const px = (clientX - rect.left) * scaleX;
+                const py = (clientY - rect.top) * scaleY;
+
+                draggingState = {
+                    r: sq.r,
+                    c: sq.c,
+                    piece: clickedPiece,
+                    startX: px,
+                    startY: py,
+                    x: px,
+                    y: py,
+                    isTouch,
+                    hasDragged: false
+                };
+            } else {
+                selectedSquare = null;
+                validMoves = [];
+                draggingState = null;
+            }
+        }
+
+        function handlePointerMove(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = (boardMetrics.width || rect.width) / (rect.width || 1);
+            const scaleY = (boardMetrics.height || rect.height) / (rect.height || 1);
+            const px = (clientX - rect.left) * scaleX;
+            const py = (clientY - rect.top) * scaleY;
+
+            hoverSquare = screenToBoard(clientX, clientY);
+            if (draggingState) {
+                const moveDist = Math.hypot(px - draggingState.startX, py - draggingState.startY);
+                const deadzone = Math.max(8, boardMetrics.tileSize * 0.14);
+                if (!draggingState.hasDragged && moveDist >= deadzone) {
+                    draggingState.hasDragged = true;
+                }
+                if (draggingState.hasDragged) {
+                    const touchLiftOffset = draggingState.isTouch ? boardMetrics.tileSize * 0.35 : 0;
+                    draggingState.x = px;
+                    draggingState.y = py - touchLiftOffset;
+                }
+            }
+        }
+
+        function handlePointerUp(clientX, clientY) {
+            if (!draggingState) return;
+            const dragInfo = draggingState;
+            draggingState = null;
+
+            if (!dragInfo.hasDragged) {
+                return;
+            }
+
+            const adjustedClientY = dragInfo.isTouch ? (clientY - boardMetrics.tileSize * 0.35) : clientY;
+            const moveMatch = findNearestLegalDropTarget(clientX, adjustedClientY);
+            if (moveMatch && (moveMatch.toR !== dragInfo.r || moveMatch.toC !== dragInfo.c)) {
+                executeMove(moveMatch);
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            handlePointerDown(e.clientX, e.clientY, false);
+        });
+        window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', (e) => handlePointerUp(e.clientX, e.clientY));
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.changedTouches.length > 0 && activeTouchId === null) {
+                e.preventDefault();
+                const t = e.changedTouches[0];
+                activeTouchId = t.identifier;
+                handlePointerDown(t.clientX, t.clientY, true);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (activeTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === activeTouchId) {
+                    e.preventDefault();
+                    handlePointerMove(t.clientX, t.clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (activeTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === activeTouchId) {
+                    e.preventDefault();
+                    activeTouchId = null;
+                    handlePointerUp(t.clientX, t.clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchcancel', () => {
+            activeTouchId = null;
+            draggingState = null;
+        });
+
+        window.addEventListener('message', (event) => {
+            const msg = event.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'GZ_INIT_DATA') {
+                portalUser = msg.user || null;
+                if (Array.isArray(msg.shopItems)) {
+                    msg.shopItems.forEach(it => {
+                        if (it && it.id) portalPriceMap[it.id] = Number(it.price || 0);
+                    });
+                }
+                const badge = document.getElementById('portalSyncBadge');
+                if (badge && portalUser) {
+                    badge.textContent = `Portal: ${portalUser.name} • Rp ${Number(portalUser.balance || 0).toLocaleString('id-ID')}`;
+                }
+                if (msg.savedProgress && typeof msg.savedProgress.score === 'number' && msg.savedProgress.score > matchScore) {
+                    matchScore = msg.savedProgress.score;
+                    updateMatchScoreUI();
+                }
+                if (!document.getElementById('shopModal').classList.contains('hidden')) {
+                    renderShopItems();
+                }
+            } else if (msg.type === 'GZ_PURCHASE_SUCCESS' && msg.item) {
+                const boughtId = msg.item.id;
+                if (portalUser && typeof portalUser.balance === 'number') {
+                    portalUser.balance = Math.max(0, portalUser.balance - Number(msg.item.price || 0));
+                    const badge = document.getElementById('portalSyncBadge');
+                    if (badge) badge.textContent = `Portal: ${portalUser.name} • Rp ${Number(portalUser.balance || 0).toLocaleString('id-ID')}`;
+                }
+                let targetCat = pendingPortalShopItem ? pendingPortalShopItem.category : null;
+                if (!targetCat) {
+                    if (SHOP_CATALOG.boards.some(i => i.id === boughtId)) targetCat = 'boards';
+                    else if (SHOP_CATALOG.pieces.some(i => i.id === boughtId)) targetCat = 'pieces';
+                    else targetCat = 'effects';
+                }
+                const itemObj = SHOP_CATALOG[targetCat].find(i => i.id === boughtId);
+                pendingPortalShopItem = null;
+                if (itemObj) {
+                    playSound('buy');
+                    grantPurchasedItemEffect(targetCat, itemObj);
+                    triggerPortalAchievement('ach_chess_collector');
+                    saveShopData();
+                }
+            }
+        });
+
+        window.onload = function () {
+            loadShopData();
+            loadAchievementState();
+            initAIWorker();
+            setupFreshBoardState();
+            resizeCanvas();
+            requestAnimationFrame(renderLoop);
+            openCoinTossModal(false);
+        };
+    </script>
+</body>
+</html>
