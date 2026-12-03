@@ -152,14 +152,8 @@
                     <span id="coinBalanceDisplay">2.500</span>
                 </div>
 
-                <!-- Kupon Undo -->
-                <div class="hidden sm:flex minimal-pill px-2.5 py-1.5 rounded-xl items-center gap-1.5 text-xs font-bold text-cyan-300" title="Kupon Undo Langkah">
-                    <span>↩️</span>
-                    <span id="undoCouponDisplay">3</span>
-                </div>
-
-                <!-- Tombol Studio Editor -->
-                <button onclick="openStudioEditorModal()" class="minimal-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-200 hover:text-amber-300 flex items-center gap-1.5" title="Studio Editor Visual">
+                <!-- Tombol Studio Editor (Khusus Admin) -->
+                <button id="headerEditorBtn" onclick="openStudioEditorModal()" class="admin-only-feature hidden minimal-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-200 hover:text-amber-300 flex items-center gap-1.5" title="Studio Editor Visual (Khusus Admin)">
                     <span>🎨</span>
                     <span class="hidden md:inline">Editor</span>
                 </button>
@@ -168,6 +162,12 @@
                 <button onclick="openShopModal('boards')" class="minimal-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-200 hover:text-emerald-300 flex items-center gap-1.5" title="Toko Papan & Efek">
                     <span>🛒</span>
                     <span class="hidden md:inline">Toko</span>
+                </button>
+
+                <!-- Indikator Status Peran (Admin / Pemain GZI) -->
+                <button id="roleStatusBadgeBtn" onclick="toggleAdminModePrompt()" class="minimal-pill px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold text-slate-300 hover:text-amber-300 flex items-center gap-1" title="Status Akun Portal GZI">
+                    <span>👤</span>
+                    <span id="roleStatusLabel" class="hidden sm:inline">Pemain</span>
                 </button>
 
                 <!-- Tombol Prestasi -->
@@ -438,7 +438,7 @@
                     <span>🛒</span>
                     <span>Atur Papan & Bidak</span>
                 </button>
-                <button onclick="openStudioEditorModal()" class="px-4 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-extrabold text-amber-300 flex items-center justify-center gap-2 transition">
+                <button id="lobbyEditorBtn" onclick="openStudioEditorModal()" class="admin-only-feature hidden px-4 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-extrabold text-amber-300 flex items-center justify-center gap-2 transition">
                     <span>🎨</span>
                     <span>Editor Visual</span>
                 </button>
@@ -522,13 +522,13 @@
             <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="text-lg sm:text-xl font-black text-white">🛒 Koleksi & Toko Kustomisasi</h2>
-                    <p class="text-xs text-slate-400">Pilih papan, sesuaikan bidak standar dengan gambar/AI extractor, atau atur harga item Anda.</p>
+                    <p id="shopSubtitleText" class="text-xs text-slate-400">Pilih papan, bidak standar, dan efek jejak langkah favorit Anda.</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-extrabold text-amber-300">
                         🪙 <span id="shopCoinDisplay">2.500</span>
                     </div>
-                    <button onclick="openUploadAssetModal(null)" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold transition">
+                    <button id="shopUploadBtn" onclick="openUploadAssetModal(null)" class="admin-only-feature hidden px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-extrabold transition">
                         📤 Upload / Smart AI
                     </button>
                     <button onclick="closeShopModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
@@ -924,9 +924,11 @@
          * A. KONSTANTA & DATA TOKO (14 PAPAN, BIDAK STANDAR, 9 EFEK & KUPON)
          * -------------------------------------------------------------------- */
         const STORAGE_KEY = 'catur_strategi_25d_minimal_v1';
+        const GZI_PORTAL_STORAGE_KEY = 'gamezone_id_state_v5_supabase';
+        let isAdminMode = false;
+        let gziPortalUser = null;
 
         const SHOP_ITEMS = [
-            // 14 Tema Papan
             { id: 'board_classic_wood', category: 'boards', name: 'Klasik Kayu 2.5D', desc: 'Tekstur kayu gading & mahoni hangat berbingkai ukir.', price: 0, light: '#f0d9b5', dark: '#b58863', border: '#5c3a21', label: '#f59e0b' },
             { id: 'board_minimal_slate', category: 'boards', name: 'Minimalist Slate', desc: 'Abu-abu modern kontras lembut untuk fokus penuh.', price: 500, light: '#e2e8f0', dark: '#64748b', border: '#1e293b', label: '#38bdf8' },
             { id: 'board_emerald_jade', category: 'boards', name: 'Giok Zamrud', desc: 'Batu giok hijau zamrud dengan bingkai perunggu.', price: 1200, light: '#d1fae5', dark: '#059669', border: '#064e3b', label: '#34d399' },
@@ -1105,8 +1107,129 @@
         }
 
         /* --------------------------------------------------------------------
-         * D. PENYIMPANAN LOCALSTORAGE & SINKRONISASI PORTAL
+         * D. PENYIMPANAN LOCALSTORAGE & SINKRONISASI PORTAL GAMEZONE ID (GZI)
          * -------------------------------------------------------------------- */
+        function detectGziPortalRole() {
+            let detectedAdmin = false;
+            let activeUserObj = null;
+
+            // 1. Cek query URL (?role=admin atau ?admin=1)
+            try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('role') === 'admin' || params.get('admin') === '1') {
+                    detectedAdmin = true;
+                }
+            } catch (e) {}
+
+            // 2. Cek sesi login Portal GameZone ID dari localStorage
+            try {
+                const rawPortal = localStorage.getItem(GZI_PORTAL_STORAGE_KEY);
+                if (rawPortal) {
+                    const portalData = JSON.parse(rawPortal);
+                    const curUsername = portalData.currentUser;
+                    if (curUsername && portalData.users && portalData.users[curUsername]) {
+                        activeUserObj = portalData.users[curUsername];
+                        if (activeUserObj.username === 'admin' || activeUserObj.role === 'admin') {
+                            detectedAdmin = true;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            // 3. Cek data dari GZ_INIT_DATA postMessage portal jika tersedia
+            if (gziPortalUser) {
+                activeUserObj = gziPortalUser;
+                if (gziPortalUser.username === 'admin' || gziPortalUser.role === 'admin') {
+                    detectedAdmin = true;
+                }
+            }
+
+            isAdminMode = detectedAdmin;
+            applyRoleRestrictionsUI(activeUserObj);
+        }
+
+        function applyRoleRestrictionsUI(activeUserObj = null) {
+            document.querySelectorAll('.admin-only-feature').forEach(el => {
+                el.classList.toggle('hidden', !isAdminMode);
+            });
+
+            const badgeBtn = document.getElementById('roleStatusBadgeBtn');
+            const badgeLbl = document.getElementById('roleStatusLabel');
+            const subTitle = document.getElementById('headerSubtitle');
+            const shopSub = document.getElementById('shopSubtitleText');
+
+            if (badgeBtn && badgeLbl) {
+                if (isAdminMode) {
+                    badgeBtn.className = 'minimal-pill px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold text-amber-300 border-amber-400/40 bg-amber-500/10 flex items-center gap-1';
+                    badgeBtn.firstElementChild.textContent = '🛡️';
+                    badgeLbl.textContent = 'Admin GZI';
+                } else {
+                    badgeBtn.className = 'minimal-pill px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold text-slate-300 flex items-center gap-1';
+                    badgeBtn.firstElementChild.textContent = '👤';
+                    badgeLbl.textContent = activeUserObj ? activeUserObj.name : 'Pemain';
+                }
+            }
+
+            if (subTitle) {
+                subTitle.textContent = activeUserObj
+                    ? `Portal GZI • ${activeUserObj.name} (${isAdminMode ? 'Admin' : 'Pemain'})`
+                    : (isAdminMode ? 'Mode Administrator Aktif' : 'GameZone ID • Mode Pemain');
+            }
+
+            if (shopSub) {
+                shopSub.textContent = isAdminMode
+                    ? 'Mode Admin: Kelola papan, upload/Smart AI skin, atur harga, & hapus item toko.'
+                    : 'Pilih papan, bidak standar, dan efek jejak langkah favorit Anda.';
+            }
+
+            if (!document.getElementById('shopModal').classList.contains('hidden')) {
+                renderShopItems();
+            }
+        }
+
+        function toggleAdminModePrompt() {
+            if (isAdminMode) {
+                isAdminMode = false;
+                applyRoleRestrictionsUI(gziPortalUser);
+                showToast('👤 Beralih ke tampilan Pemain Biasa.');
+                return;
+            }
+            // Verifikasi akun admin portal GZI jika ingin membuka mode admin secara manual
+            let adminPass = '123';
+            try {
+                const rawPortal = localStorage.getItem(GZI_PORTAL_STORAGE_KEY);
+                if (rawPortal) {
+                    const p = JSON.parse(rawPortal);
+                    if (p.users?.admin?.password) adminPass = p.users.admin.password;
+                }
+            } catch (e) {}
+
+            const input = prompt('Masukkan Password Admin Portal GameZone ID untuk membuka fitur Editor & Smart AI:');
+            if (input === null) return;
+            if (input === adminPass) {
+                isAdminMode = true;
+                applyRoleRestrictionsUI(gziPortalUser);
+                showToast('🛡️ Mode Admin GZI aktif! Fitur Editor & Smart AI terbuka.');
+            } else {
+                showToast('⚠️ Password Admin salah. Akses dibatasi untuk Pemain.', 'error');
+            }
+        }
+
+        window.addEventListener('message', (ev) => {
+            const msg = ev.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'GZ_INIT_DATA') {
+                gziPortalUser = msg.user || null;
+                detectGziPortalRole();
+            }
+        });
+
+        window.addEventListener('storage', (ev) => {
+            if (ev.key === GZI_PORTAL_STORAGE_KEY) {
+                detectGziPortalRole();
+            }
+        });
+
         function saveGameState() {
             try {
                 const payload = {
@@ -1125,7 +1248,10 @@
                 };
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
                 if (window.parent && window.parent !== window) {
-                    window.parent.postMessage({ type: 'GAMEZONE_SYNC', gameId: 'catur_25d', stats: portalStats, coins }, '*');
+                    window.parent.postMessage({
+                        type: 'GZ_SAVE_PROGRESS',
+                        progress: { level: portalStats.wins + 1, score: coins }
+                    }, '*');
                 }
             } catch (e) {
                 // Abaikan jika kuota penyimpanan penuh
@@ -1748,6 +1874,30 @@
             saveGameState();
             updateMatchUI();
 
+            // Laporkan prestasi ke Portal GameZone ID (GZI SDK)
+            if (window.parent && window.parent !== window) {
+                if (winner !== 'draw' && (gameMode === 'local' || winner === playerColor)) {
+                    window.parent.postMessage({
+                        type: 'GZ_UNLOCK_ACHIEVEMENT',
+                        achievement: {
+                            id: 'ach_chess_winner',
+                            title: 'Ahli Strategi Catur 2.5D',
+                            desc: 'Memenangkan pertandingan di Catur Strategi 2.5D!'
+                        }
+                    }, '*');
+                }
+                if (reasonText.includes('Skakmat') && winner === playerColor) {
+                    window.parent.postMessage({
+                        type: 'GZ_UNLOCK_ACHIEVEMENT',
+                        achievement: {
+                            id: 'ach_chess_checkmate',
+                            title: 'Eksekutor Skakmat',
+                            desc: 'Menang lewat Skakmat mutlak di papan catur!'
+                        }
+                    }, '*');
+                }
+            }
+
             document.getElementById('gameOverIcon').textContent = icon;
             document.getElementById('gameOverTitle').textContent = title;
             document.getElementById('gameOverReason').textContent = reasonText;
@@ -1992,12 +2142,18 @@
         }
 
         function updateMatchUI() {
-            document.getElementById('coinBalanceDisplay').textContent = coins.toLocaleString('id-ID');
-            document.getElementById('undoCouponDisplay').textContent = String(undoCoupons);
-            document.getElementById('btnUndoCount').textContent = String(undoCoupons);
-            document.getElementById('btnToggleHint').innerHTML = tacticalHintEnabled
-                ? '<span>💡</span><span>Hint: Aktif</span>'
-                : '<span>💡</span><span>Hint: Off</span>';
+            const coinEl = document.getElementById('coinBalanceDisplay');
+            if (coinEl) coinEl.textContent = coins.toLocaleString('id-ID');
+            const undoHeaderEl = document.getElementById('undoCouponDisplay');
+            if (undoHeaderEl) undoHeaderEl.textContent = String(undoCoupons);
+            const btnUndoEl = document.getElementById('btnUndoCount');
+            if (btnUndoEl) btnUndoEl.textContent = String(undoCoupons);
+            const btnHintEl = document.getElementById('btnToggleHint');
+            if (btnHintEl) {
+                btnHintEl.innerHTML = tacticalHintEnabled
+                    ? '<span>💡</span><span>Hint: Aktif</span>'
+                    : '<span>💡</span><span>Hint: Off</span>';
+            }
 
             const boardItem = SHOP_ITEMS.find(i => i.id === equippedBoard);
             const trailItem = SHOP_ITEMS.find(i => i.id === equippedTrail);
@@ -2750,6 +2906,7 @@
          * M. TOKO ITEM (PRATINJAU PROPORSIONAL ANTI-GEPENG & UBAH HARGA)
          * -------------------------------------------------------------------- */
         function openShopModal(tab = 'boards') {
+            detectGziPortalRole();
             activeShopTab = tab;
             document.getElementById('shopCoinDisplay').textContent = coins.toLocaleString('id-ID');
             switchShopTab(tab);
@@ -2809,11 +2966,11 @@
                                 <div class="text-sm font-extrabold text-white">${item.name}</div>
                                 <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">${item.desc}</p>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
+                            ${isAdminMode ? `<div class="flex items-center gap-1 shrink-0">
                                 ${!item.isConsumable ? `<button onclick="openUploadAssetModal('${item.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs flex items-center justify-center" title="Upload / Smart AI Gambar">📤</button>` : ''}
                                 <button onclick="editShopItemPrice('${item.id}')" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs flex items-center justify-center" title="Atur Harga Koin">🏷️</button>
                                 ${!isProtectedDefault ? `<button onclick="promptDeleteShopItem('${item.id}')" class="w-7 h-7 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 text-xs flex items-center justify-center" title="Hapus Item dari Toko">🗑️</button>` : ''}
-                            </div>
+                            </div>` : ''}
                         </div>
                     </div>
                     <div class="rounded-xl bg-slate-950 border border-slate-800/90 py-2.5 flex items-center justify-center">
@@ -2949,6 +3106,10 @@
         }
 
         function editShopItemPrice(itemId) {
+            if (!isAdminMode) {
+                showToast('⚠️ Fitur ini khusus Admin Portal GameZone ID.');
+                return;
+            }
             const item = SHOP_ITEMS.find(i => i.id === itemId);
             if (!item) return;
             const input = prompt(`Atur harga koin untuk "${item.name}" (masukkan 0 untuk gratis):`, String(item.price));
@@ -2961,6 +3122,10 @@
         }
 
         function promptDeleteShopItem(itemId) {
+            if (!isAdminMode) {
+                showToast('⚠️ Fitur ini khusus Admin Portal GameZone ID.');
+                return;
+            }
             const item = SHOP_ITEMS.find(i => i.id === itemId);
             if (!item) return;
             pendingDeleteShopItemId = itemId;
@@ -3041,6 +3206,10 @@
         }
 
         function openUploadAssetModal(targetItemId) {
+            if (!isAdminMode) {
+                showToast('⚠️ Fitur Upload & Smart AI Extractor hanya tersedia untuk Admin.');
+                return;
+            }
             const modal = document.getElementById('uploadAssetModal');
             const titleEl = document.getElementById('uploadModalTitle');
             const metaFields = document.getElementById('uploadNewItemMetaFields');
@@ -3643,6 +3812,10 @@
          * O. STUDIO EDITOR VISUAL (LIVE PREVIEW, TRANSPARANSI & SIMPAN)
          * -------------------------------------------------------------------- */
         function openStudioEditorModal() {
+            if (!isAdminMode) {
+                showToast('⚠️ Studio Editor Visual hanya tersedia untuk Admin Portal GameZone ID.');
+                return;
+            }
             const sel = document.getElementById('studioTargetShopItemSelect');
             sel.innerHTML = '<option value="">+ Simpan sebagai Item Baru</option>' +
                 SHOP_ITEMS.filter(i => !i.isConsumable).map(i => `<option value="${i.id}">Timpa: ${i.name}</option>`).join('');
@@ -3977,11 +4150,24 @@
          * -------------------------------------------------------------------- */
         window.onload = function () {
             loadGameState();
+            detectGziPortalRole();
             board = createInitialBoard();
             allLegalMovesCache = getAllLegalMoves(board, 'w', castlingRights, enPassantTarget);
             updateMatchUI();
             openLobbyOverlay();
             renderLoop();
+
+            // Daftarkan item toko game ke Portal GameZone ID
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({
+                    type: 'GZ_REGISTER_ITEMS',
+                    items: SHOP_ITEMS.filter(i => i.price > 0).slice(0, 6).map(i => ({
+                        id: i.id,
+                        name: i.name,
+                        price: i.price
+                    }))
+                }, '*');
+            }
         };
     </script>
 </body>
